@@ -182,21 +182,64 @@ fun BskyApp() {
         }
     } else {
         val active = session!!
-        val hasOverlay = fullImageUrl != null || selectedThread != null || selectedProfile != null || composing
-
-        PredictiveBackHandler(enabled = hasOverlay) { progressFlow ->
-            try {
-                progressFlow.collect { event -> backProgress = event.progress }
-                backProgress = 0f
-                when {
-                    fullImageUrl != null -> fullImageUrl = null
-                    selectedThread != null -> selectedThread = null
-Modifier.clickable { onLikeClick() }) {
-val liked = post.viewer?.like != null
-Icon(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, Modifier.size(18.dp), tint = if (liked) MaterialTheme.colorScheme.primary else LocalContentColor.current)
-Text(" ${post.likeCount}", style = MaterialTheme.typography.labelMedium)
-}
-}
-}
-}
+                                    Button(onClick = {
+                                scope.launch {
+                                    try {
+                                        client.post(base + "com.atproto.repo.createRecord") {
+                                            header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}")
+                                            contentType(ContentType.Application.Json)
+                                            setBody(CreateRecordRequest(active.did, "app.bsky.feed.post", NewPostRecord(text = draft, createdAt = Instant.now().toString())))
+                                        }
+                                        draft = ""; composing = false; loadFeed(active, tab, true)
+                                    } catch (_: Exception) {}
+                                }
+                            }, enabled = draft.isNotBlank()) { Text("Post") }
+                        }
+                    }
+                }
+            }
+        }
     }
+}
+
+@Composable
+fun PostCard(post: PostView, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit) {
+    ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().clickable { onPostClick() }) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onAuthorClick() }) {
+                AsyncImage(model = post.author.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp).clip(CircleShape))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(post.author.displayName?.ifBlank { post.author.handle } ?: post.author.handle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("@${post.author.handle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (post.record.text.isNotBlank()) { Spacer(Modifier.height(10.dp)); Text(post.record.text, style = MaterialTheme.typography.bodyLarge) }
+            post.embed?.images?.firstOrNull()?.let { img ->
+                Spacer(Modifier.height(10.dp))
+                AsyncImage(
+                    model = img.thumb,
+                    contentDescription = img.alt,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(16.dp)).clickable { onImageClick(img.fullsize.ifBlank { img.thumb }) }
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Rounded.Chat, null, Modifier.size(18.dp))
+                    Text(" ${post.replyCount}", style = MaterialTheme.typography.labelMedium)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp))
+                    Text(" ${post.repostCount}", style = MaterialTheme.typography.labelMedium)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onLikeClick() }) {
+                    val liked = post.viewer?.like != null
+                    Icon(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, Modifier.size(18.dp), tint = if (liked) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                    Text(" ${post.likeCount}", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
