@@ -29,6 +29,9 @@ import coil3.compose.AsyncImage
 fun ProfileScreen(
     prof: AuthorProfile,
     posts: List<FeedViewPost>,
+    loading: Boolean,
+    hasMore: Boolean,
+    onLoadMore: () -> Unit,
     onBack: () -> Unit,
     onPostClick: (PostView) -> Unit,
     onImageClick: (String) -> Unit,
@@ -40,7 +43,7 @@ fun ProfileScreen(
             contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp, bottom = 32.dp, start = 12.dp, end = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
+            item(contentType = "header") {
                 Column(Modifier.padding(4.dp)) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -55,12 +58,14 @@ fun ProfileScreen(
                     prof.description?.let { Text(it, modifier = Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium) }
                 }
             }
-            items(posts, key = { it.post.uri }) { item ->
+            itemsIndexed(posts, key = { _, it -> it.post.uri }, contentType = { _, _ -> "post" }) { idx, item ->
+                if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
                 PostCard(item.post, onAuthorClick = {}, onPostClick = { onPostClick(item.post) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(item.post) })
             }
         }
     }
 }
+
 
 @Composable
 fun ThreadScreen(
