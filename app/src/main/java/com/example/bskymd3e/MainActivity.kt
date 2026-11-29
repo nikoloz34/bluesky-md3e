@@ -221,7 +221,7 @@ fun BskyApp() {
 
             AnimatedVisibility(visible = selectedThread != null, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut(), modifier = if (fullImageUrl == null) predictiveMod else Modifier.fillMaxSize()) {
                 selectedThread?.let { root ->
-                    ThreadScreen(threadparents, root, threadReplies, onBack = { selectedThread = null }, onAuthorClick = { openProfile(active, it) }, onImageClick = { fullImageUrl = it }, onLikeClick = { likePost(active, it) }, onSendReply = { text ->
+                    ThreadScreen(threadParents, root, threadReplies, onBack = { selectedThread = null }, onAuthorClick = { openProfile(active, it) }, onImageClick = { fullImageUrl = it }, onLikeClick = { likePost(active, it) }, onSendReply = { text ->
                         scope.launch {
                             val ref = StrongRef(root.uri, root.cid)
                             client.post(base + "com.atproto.repo.createRecord") {
