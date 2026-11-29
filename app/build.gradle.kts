@@ -33,7 +33,7 @@ android {
 
 val generateManifest by tasks.registering {
     doLast {
-        val ns = "http" + "://://android.com"
+        val ns = "http" + "://schemas.android.com/apk/res/android"
         val f = file("src/main/AndroidManifest.xml")
         f.parentFile.mkdirs()
         f.writeText(
