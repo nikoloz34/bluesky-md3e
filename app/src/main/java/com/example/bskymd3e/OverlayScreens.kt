@@ -69,7 +69,9 @@ fun ProfileScreen(
 
 
 @Composable
+@Composable
 fun ThreadScreen(
+    parents: List<PostView>,
     rootPost: PostView,
     replies: List<PostView>,
     onBack: () -> Unit,
@@ -92,7 +94,19 @@ fun ThreadScreen(
                         Text("Thread", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                 }
-                item { PostCard(rootPost, onAuthorClick = { onAuthorClick(rootPost.author) }, onPostClick = {}, onImageClick = onImageClick, onLikeClick = { onLikeClick(rootPost) }) }
+                items(parents, key = { "p_${it.uri}" }) { p ->
+                    PostCard(p, onAuthorClick = { onAuthorClick(p.author) }, onPostClick = {}, onImageClick = onImageClick, onLikeClick = { onLikeClick(p) })
+                }
+                item {
+                    PostCard(
+                        rootPost,
+                        parentPost = null,
+                        onAuthorClick = { onAuthorClick(rootPost.author) },
+                        onPostClick = {},
+                        onImageClick = onImageClick,
+                        onLikeClick = { onLikeClick(rootPost) }
+                    )
+                }
                 item { Text("Replies (${replies.size})", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) }
                 items(replies, key = { it.uri }) { rep ->
                     PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = {}, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) })
@@ -120,6 +134,7 @@ fun ThreadScreen(
         }
     }
 }
+
 
 @Composable
 fun FullScreenImageViewer(imageUrl: String, onClose: () -> Unit) {
