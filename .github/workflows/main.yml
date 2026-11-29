@@ -14,9 +14,9 @@ jobs:
           gradle-version: '8.12.1'
       - run: |
           mkdir -p ~/.android
-          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -startdate "2025/01/01 00:00:00"
-      - run: gradle assembleDebug
+          keytool -genkeypair -keystore ~/.android/release.keystore -storepass android -alias bskykey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=BskyMD3E,O=Android,C=US" -startdate "2025/01/01 00:00:00"
+      - run: gradle assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: bluesky-md3e-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: bluesky-md3e-release
+          path: app/build/outputs/apk/release/app-release.apk
