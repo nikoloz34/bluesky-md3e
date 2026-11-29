@@ -58,18 +58,18 @@ fun FeedScreen(
                     else IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Rounded.Logout, "Logout") }
                 }
             }
-            itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
+                        itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
                 if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
                 PostCard(
                     post = item.post,
-                    replyTo = item.reply?.parent?.author?.handle,
-
+                    parentPost = item.reply?.parent,
                     onAuthorClick = { onAuthorClick(item.post.author) },
                     onPostClick = { onPostClick(item.post) },
                     onImageClick = onImageClick,
                     onLikeClick = { onLikeClick(item.post) }
                 )
             }
+
         }
         HorizontalFloatingToolbar(
             expanded = true,
