@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class SessionResponse(val accessJwt: String, val did: String, val handle: String)
 @Serializable data class TimelineResponse(val feed: List<FeedViewPost> = emptyList(), val cursor: String? = null)
 @Serializable data class FeedViewPost(val post: PostView)
+@Serializable data class ThreadResponse(val thread: ThreadNode? = null)
+@Serializable data class ThreadNode(val post: PostView? = null, val replies: List<ThreadNode> = emptyList())
 
 @Serializable data class PostView(
     val uri: String,
@@ -15,6 +17,7 @@ import kotlinx.serialization.Serializable
     val embed: PostEmbed? = null,
     val likeCount: Int = 0,
     val repostCount: Int = 0,
+    val replyCount: Int = 0,
     val viewer: ViewerState? = null
 )
 
@@ -33,23 +36,8 @@ import kotlinx.serialization.Serializable
 )
 
 @Serializable data class PostRecord(val text: String = "", val createdAt: String = "")
-
-@Serializable data class CreateRecordRequest<T>(
-    val repo: String,
-    val collection: String,
-    val record: T
-)
-
-@Serializable data class NewPostRecord(
-    val `$type`: String = "app.bsky.feed.post",
-    val text: String,
-    val createdAt: String
-)
-
-@Serializable data class LikeRecord(
-    val `$type`: String = "app.bsky.feed.like",
-    val subject: StrongRef,
-    val createdAt: String
-)
-
+@Serializable data class CreateRecordRequest<T>(val repo: String, val collection: String, val record: T)
+@Serializable data class NewPostRecord(val `$type`: String = "app.bsky.feed.post", val text: String, val createdAt: String, val reply: ReplyRef? = null)
+@Serializable data class ReplyRef(val root: StrongRef, val parent: StrongRef)
+@Serializable data class LikeRecord(val `$type`: String = "app.bsky.feed.like", val subject: StrongRef, val createdAt: String)
 @Serializable data class StrongRef(val uri: String, val cid: String)
