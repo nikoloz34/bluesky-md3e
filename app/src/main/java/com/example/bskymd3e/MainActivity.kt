@@ -83,6 +83,7 @@ fun BskyApp() {
     var profileCursor by remember { mutableStateOf<String?>(null) }
     var selectedThread by remember { mutableStateOf<PostView?>(null) }
     var threadReplies by remember { mutableStateOf<List<PostView>>(emptyList()) }
+    var threadParents by remember { mutableStateOf<List<PostView>>(emptyList()) }
     var fullImageUrl by remember { mutableStateOf<String?>(null) }
     var backProgress by remember { mutableFloatStateOf(0f) }
 
