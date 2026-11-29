@@ -219,8 +219,6 @@ fun BskyApp() {
                 selectedProfile?.let { prof -> ProfileScreen(prof, profilePosts, loading = loading, hasMore = profileCursor != null, onLoadMore = { openProfile(active, prof, false) }, onBack = { selectedProfile = null }, onPostClick = { openThread(active, it) }, onImageClick = { fullImageUrl = it }, onLikeClick = { likePost(active, it) }) }
             }
 
-            }
-
             AnimatedVisibility(visible = selectedThread != null, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut(), modifier = if (fullImageUrl == null) predictiveMod else Modifier.fillMaxSize()) {
                 selectedThread?.let { root ->
                     ThreadScreen(root, threadReplies, onBack = { selectedThread = null }, onAuthorClick = { openProfile(active, it) }, onImageClick = { fullImageUrl = it }, onLikeClick = { likePost(active, it) }, onSendReply = { text ->
