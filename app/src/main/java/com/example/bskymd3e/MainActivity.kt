@@ -238,8 +238,3 @@ fun PostCard(post: PostView, onAuthorClick: () -> Unit, onPostClick: () -> Unit,
                     val liked = post.viewer?.like != null
                     Icon(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, Modifier.size(18.dp), tint = if (liked) MaterialTheme.colorScheme.primary else LocalContentColor.current)
                     Text(" ${post.likeCount}", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
-    }
-}
