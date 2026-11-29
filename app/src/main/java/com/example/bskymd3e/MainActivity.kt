@@ -208,8 +208,10 @@ fun BskyApp() {
                 val s = 1f - (backProgress * 0.12f); scaleX = s; scaleY = s; translationX = backProgress * 60f
             }.clip(RoundedCornerShape((backProgress * 32).dp))
 
-            AnimatedVisibility(visible = selectedProfile != null, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut(), modifier = if (selectedThread == null && fullImageUrl == null) predictiveMod else Modifier.fillMaxSize()) {
-                selectedProfile?.let { prof -> ProfileScreen(prof, profilePosts, onBack = { selectedProfile = null }, onPostClick = { openThread(active, it) }, onImageClick = { fullImageUrl = it }, onLikeClick = { likePost(active, it) }) }
+                        AnimatedVisibility(visible = selectedProfile != null, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut(), modifier = if (selectedThread == null && fullImageUrl == null) predictiveMod else Modifier.fillMaxSize()) {
+                selectedProfile?.let { prof -> ProfileScreen(prof, profilePosts, loading = loading, hasMore = profileCursor != null, onLoadMore = { openProfile(active, prof, false) }, onBack = { selectedProfile = null }, onPostClick = { openThread(active, it) }, onImageClick = { fullImageUrl = it }, onLikeClick = { likePost(active, it) }) }
+            }
+
             }
 
             AnimatedVisibility(visible = selectedThread != null, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut(), modifier = if (fullImageUrl == null) predictiveMod else Modifier.fillMaxSize()) {
