@@ -80,20 +80,37 @@ fun FeedScreen(
         ) { IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "Refresh") } }
     }
 }
-
 @Composable
-fun PostCard(post: PostView, replyTo: String? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit) {
+fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit) {
     ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().clickable { onPostClick() }) {
         Column(Modifier.padding(16.dp)) {
-            if (replyTo != null) {
-                Text(
-                    text = "↳ Replying to @$replyTo",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
+            if (parentPost != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                ) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text(
+                            text = "↳ Replying to ${parentPost.author.displayName?.ifBlank { parentPost.author.handle } ?: parentPost.author.handle}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (parentPost.record.text.isNotBlank()) {
+                            Text(
+                                text = parentPost.record.text,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                        }
+                    }
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onAuthorClick() }) {
+
+
                 AsyncImage(model = post.author.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp).clip(CircleShape))
                 Spacer(Modifier.width(12.dp))
                 Column {
