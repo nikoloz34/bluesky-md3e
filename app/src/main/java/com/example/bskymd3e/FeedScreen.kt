@@ -62,6 +62,8 @@ fun FeedScreen(
                 if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
                 PostCard(
                     post = item.post,
+                    replyTo = item.reply?.parent?.author?.handle,
+
                     onAuthorClick = { onAuthorClick(item.post.author) },
                     onPostClick = { onPostClick(item.post) },
                     onImageClick = onImageClick,
@@ -80,17 +82,18 @@ fun FeedScreen(
 }
 
 @Composable
-fun PostCard(post: PostView, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit) {
+fun PostCard(post: PostView, replyTo: String? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit) {
     ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().clickable { onPostClick() }) {
         Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onAuthorClick() }) {
-                AsyncImage(model = post.author.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp).clip(CircleShape))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(post.author.displayName?.ifBlank { post.author.handle } ?: post.author.handle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("@${post.author.handle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            if (replyTo != null) {
+                Text(
+                    text = "↳ Replying to @$replyTo",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
             }
+
             if (post.record.text.isNotBlank()) { Spacer(Modifier.height(10.dp)); Text(post.record.text, style = MaterialTheme.typography.bodyLarge) }
             post.embed?.images?.firstOrNull()?.let { img ->
                 Spacer(Modifier.height(10.dp))
