@@ -80,12 +80,30 @@ fun BskyApp() {
 
     var selectedProfile by remember { mutableStateOf<AuthorProfile?>(null) }
     var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
+    var profileCursor by remember { mutableStateOf<String?>(null) }
     var selectedThread by remember { mutableStateOf<PostView?>(null) }
     var threadReplies by remember { mutableStateOf<List<PostView>>(emptyList()) }
     var fullImageUrl by remember { mutableStateOf<String?>(null) }
     var backProgress by remember { mutableFloatStateOf(0f) }
 
-        fun openProfile(s: SessionResponse, author: AuthorProfile, reset: Boolean = true) = scope.launch {
+            fun loadFeed(s: SessionResponse, feedTab: Int = tab, reset: Boolean = true) = scope.launch {
+        if (loading) return@launch
+        loading = true; error = null
+        try {
+            val endpoint = if (feedTab == 0) "app.bsky.feed.getTimeline" else "app.bsky.feed.getFeed"
+            val res: TimelineResponse = client.get(base + endpoint) {
+                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                if (feedTab == 1) parameter("feed", "at" + "://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot")
+                parameter("limit", 25)
+                if (!reset && cursor != null) parameter("cursor", cursor)
+            }.body()
+            posts = if (reset) res.feed else (posts + res.feed).distinctBy { it.post.uri }
+            cursor = res.cursor
+        } catch (e: Exception) { error = e.localizedMessage }
+        finally { loading = false }
+    }
+
+    fun openProfile(s: SessionResponse, author: AuthorProfile, reset: Boolean = true) = scope.launch {
         if (loading && !reset) return@launch
         loading = true
         if (reset) { selectedProfile = author; profilePosts = emptyList(); profileCursor = null }
@@ -105,18 +123,7 @@ fun BskyApp() {
         finally { loading = false }
     }
 
-    fun openProfile(s: SessionResponse, author: AuthorProfile) = scope.launch {
-        selectedProfile = author; profilePosts = emptyList()
-        try {
-            selectedProfile = client.get(base + "app.bsky.actor.getProfile") {
-                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("actor", author.handle)
-            }.body()
-            val feedRes: TimelineResponse = client.get(base + "app.bsky.feed.getAuthorFeed") {
-                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("actor", author.handle); parameter("limit", 20)
-            }.body()
-            profilePosts = feedRes.feed
-        } catch (_: Exception) {}
-    }
+        
 
     fun openThread(s: SessionResponse, post: PostView) = scope.launch {
         selectedThread = post; threadReplies = emptyList()
