@@ -69,7 +69,6 @@ fun ProfileScreen(
 
 
 @Composable
-@Composable
 fun ThreadScreen(
     parents: List<PostView>,
     rootPost: PostView,
