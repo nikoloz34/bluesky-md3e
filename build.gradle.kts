@@ -5,61 +5,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-android {
-    namespace = "com.example.bskymd3e"
-    compileSdk = 36
-
-    defaultConfig {
-        applicationId = "com.example.bskymd3e"
-        minSdk = 28
-        targetSdk = 36
-        val runNum = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionCode = runNum
-        versionName = "1.0.$runNum"
-    }
-
-    buildFeatures {
-        compose = true
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-}
-
-val generateManifest by tasks.registering {
-    doLast {
-        val ns = "http" + "://://android.com"
-        val f = file("src/main/AndroidManifest.xml")
-        f.parentFile.mkdirs()
-        f.writeText(
-            """
-            <?xml version="1.0" encoding="utf-8"?>
-            <manifest xmlns:android="$ns">
-                <uses-permission android:name="android.permission.INTERNET" />
-                <application
-                    android:allowBackup="true"
-                    android:label="Bsky MD3E"
-                    android:supportsRtl="true"
-                    android:enableOnBackInvokedCallback="true"
-                    android:theme="@android:style/Theme.Material.NoActionBar">
-                    <activity
-                        android:name=".MainActivity"
-                        android:exported="true"
-                        android:windowSoftInputMode="adjustResize">
-                        <intent-filter>
-                            <action android:name="android.intent.action.MAIN" />
-                            <category android:name="android.intent.category.LAUNCHER" />
-                        </intent-filter>
-                    </activity>
-                </application>
-            </manifest>
-            """.trimIndent()
         )
     }
 }
