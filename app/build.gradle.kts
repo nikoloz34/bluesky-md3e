@@ -13,8 +13,27 @@ android {
         applicationId = "com.example.bskymd3e"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        val runNum = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = runNum
+        versionName = "1.0.$runNum"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getProperty("user.home") + "/.android/release.keystore")
+            storePassword = "android"
+            keyAlias = "bskykey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     buildFeatures {
@@ -33,7 +52,7 @@ android {
 
 val generateManifest by tasks.registering {
     doLast {
-        val ns = "http" + "://schemas.android.com/apk/res/android"
+        val ns = "http" + "://://android.com"
         val f = file("src/main/AndroidManifest.xml")
         f.parentFile.mkdirs()
         f.writeText(
