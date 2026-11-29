@@ -31,20 +31,52 @@ android {
     }
 }
 
+val generateManifest by tasks.registering {
+    doLast {
+        val ns = "http://android.com"
+        val f = file("src/main/AndroidManifest.xml")
+        f.parentFile.mkdirs()
+        f.writeText(
+            """
+            <?xml version="1.0" encoding="utf-8"?>
+            <manifest xmlns:android="$ns">
+                <uses-permission android:name="android.permission.INTERNET" />
+                <application
+                    android:allowBackup="true"
+                    android:label="Bsky MD3E"
+                    android:supportsRtl="true"
+                    android:enableOnBackInvokedCallback="true"
+                    android:theme="@android:style/Theme.Material.NoActionBar">
+                    <activity
+                        android:name=".MainActivity"
+                        android:exported="true"
+                        android:windowSoftInputMode="adjustResize">
+                        <intent-filter>
+                            <action android:name="android.intent.action.MAIN" />
+                            <category android:name="android.intent.category.LAUNCHER" />
+                        </intent-filter>
+                    </activity>
+                </application>
+            </manifest>
+            """.trimIndent()
+        )
+    }
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(generateManifest)
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui:1.8.0")
     implementation("androidx.compose.material3:material3:1.5.0-alpha09")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
-
-    // Ktor & Serialization for Bluesky AT Protocol
     implementation("io.ktor:ktor-client-android:3.0.3")
     implementation("io.ktor:ktor-client-content-negotiation:3.0.3")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.0.3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
-
-    // Coil 3 for Avatars & Images
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
     implementation("io.coil-kt.coil3:coil-network-ktor3:3.0.4")
 }
