@@ -284,11 +284,11 @@ fun BskyApp() {
                                 }
                                 openThread(active, route.post, false)
                             }
-}
-)
+                        }
+                        )
 is Route.Image -> FullScreenImageViewer(route.url, onClose = { pop() })
 }
-}
+)
             if (composing) {
                 ModalBottomSheet(onDismissRequest = { composing = false }) {
                     Column(Modifier.fillMaxWidth().padding(20.dp).navigationBarsPadding()) {
