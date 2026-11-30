@@ -284,17 +284,30 @@ fun BskyApp() {
                         onPostClick = { openThread(active, it) },
                         onImageClick = { push(Route.Image(it)) },
                         onLikeClick = { likePost(active, it) },
-                        onSendReply = { text ->
+                                                onSendReply = { text ->
                             scope.launch {
-                                val ref = StrongRef(route.post.uri, route.post.cid)
+                                val rootPost = threadParents.firstOrNull() ?: route.post
+                                val rootRef = StrongRef(rootPost.uri, rootPost.cid)
+                                val parentRef = StrongRef(route.post.uri, route.post.cid)
                                 client.post(base + "com.atproto.repo.createRecord") {
-                                    header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}"); contentType(ContentType.Application.Json)
-                                    setBody(CreateRecordRequest(active.did, "app.bsky.feed.post", NewPostRecord(text = text, createdAt = Instant.now().toString(), reply = ReplyRef(ref, ref))))
+                                    header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}")
+                                    contentType(ContentType.Application.Json)
+                                    setBody(
+                                        CreateRecordRequest(
+                                            active.did,
+                                            "app.bsky.feed.post",
+                                            NewPostRecord(
+                                                text = text,
+                                                createdAt = Instant.now().toString(),
+                                                reply = ReplyRef(rootRef, parentRef)
+                                            )
+                                        )
+                                    )
                                 }
                                 openThread(active, route.post, false)
                             }
                         }
-                    )
+
                     is Route.Image -> FullScreenImageViewer(route.url, onClose = { pop() })
                 }
             }
