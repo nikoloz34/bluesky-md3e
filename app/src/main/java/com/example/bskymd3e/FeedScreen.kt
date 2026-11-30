@@ -197,7 +197,6 @@ val context = LocalContext.current
                     val domain = remember(ext.uri) {
                         ext.uri.substringAfter("://").substringBefore("/").removePrefix("www.")
                     }
-                    Surface(
                                             Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
