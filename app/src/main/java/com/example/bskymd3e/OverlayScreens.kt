@@ -125,7 +125,7 @@ fun ThreadScreen(
                 Row(
                     Modifier.fillMaxWidth()
     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-    .padding(horizontal = 12.dp, vertical = 8.dp)
+    .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedTextField(
@@ -147,7 +147,7 @@ fun ThreadScreen(
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
-              modifier = Modifier.fillMaxSize(),
+              modifier = Modifier.fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = innerPadding.calculateBottomPadding() + 12.dp, start = 12.dp, end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
