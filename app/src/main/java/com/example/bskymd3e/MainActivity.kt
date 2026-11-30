@@ -111,6 +111,7 @@ fun BskyApp() {
     var backProgress by remember { mutableFloatStateOf(0f) }
  val feedListState = rememberLazyListState()
  var profileListState by remember { mutableStateOf(LazyListState()) }
+ var threadListState by remember { mutableStateOf(LazyListState()) }
     var profileData by remember { mutableStateOf<AuthorProfile?>(null) }
     var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
     var profileCursor by remember { mutableStateOf<String?>(null) }
@@ -160,6 +161,7 @@ fun BskyApp() {
     }
 
     fun openThread(s: SessionResponse, post: PostView, pushRoute: Boolean = true) = scope.launch {
+             if (pushRoute) { threadListState = LazyListState(); threadParents = emptyList(); threadReplies = emptyList(); push(Route.Thread(post)) }
         if (pushRoute) { threadParents = emptyList(); threadReplies = emptyList(); push(Route.Thread(post)) }
         try {
             val res: ThreadResponse = client.get(base + "app.bsky.feed.getPostThread") {
@@ -272,6 +274,7 @@ fun BskyApp() {
                     )
                     is Route.Thread -> ThreadScreen(
                         parents = threadParents, rootPost = route.post, replies = threadReplies,
+                        listState = threadListState,
                         onBack = { pop() },
                         onAuthorClick = { openProfile(active, it) },
                         onPostClick = { openThread(active, it) },
