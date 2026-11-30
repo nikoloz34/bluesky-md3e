@@ -69,7 +69,7 @@ val generateManifest by tasks.registering {
                     <activity
                         android:name=".MainActivity"
                         android:exported="true"
-android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|fontScale|keyboard|keyboardHidden"
+                        android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|fontScale|keyboard|keyboardHidden"
                         android:windowSoftInputMode="adjustResize">
                         <intent-filter>
                             <action android:name="android.intent.action.MAIN" />
