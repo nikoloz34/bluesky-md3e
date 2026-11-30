@@ -137,7 +137,7 @@ fun ThreadScreen(
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
-                Modifier.fillMaxSize(),
+              modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = innerPadding.calculateBottomPadding() + 12.dp, start = 12.dp, end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
