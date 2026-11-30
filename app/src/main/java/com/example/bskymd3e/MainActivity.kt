@@ -276,41 +276,80 @@ fun BskyApp() {
                         onImageClick = { push(Route.Image(it)) },
                         onLikeClick = { likePost(active, it) }
                     )
-                    is Route.Thread -> ThreadScreen(
-                        parents = threadParents, rootPost = route.post, replies = threadReplies,
-                        listState = threadListState,
-                        onBack = { pop() },
-                        onAuthorClick = { openProfile(active, it) },
-                        onPostClick = { openThread(active, it) },
-                        onImageClick = { push(Route.Image(it)) },
-                        onLikeClick = { likePost(active, it) },
-                                                onSendReply = { text ->
-                            scope.launch {
-                                val rootPost = threadParents.firstOrNull() ?: route.post
-                                val rootRef = StrongRef(rootPost.uri, rootPost.cid)
-                                val parentRef = StrongRef(route.post.uri, route.post.cid)
-                                client.post(base + "com.atproto.repo.createRecord") {
-                                    header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}")
-                                    contentType(ContentType.Application.Json)
-                                    setBody(
-                                        CreateRecordRequest(
-                                            active.did,
-                                            "app.bsky.feed.post",
-                                            NewPostRecord(
-                                                text = text,
-                                                createdAt = Instant.now().toString(),
-                                                reply = ReplyRef(rootRef, parentRef)
-                                            )
+                                when (val route = r) {
+                is Route.Feed -> FeedScreen(
+                    handle = active.handle,
+                    feedTab = feedTab,
+                    onTabChange = { feedTab = it; loadFeed(active, it, true) },
+                    posts = if (feedTab == 0) followingPosts else discoverPosts,
+                    loading = loading,
+                    listState = if (feedTab == 0) followingListState else discoverListState,
+                    onRefresh = { loadFeed(active, feedTab, true) },
+                    onLoadMore = { loadFeed(active, feedTab, false) },
+                    onLike = { likePost(active, it) },
+                    onPostClick = { openThread(active, it) },
+                    onAuthorClick = { openProfile(active, it) },
+                    onImageClick = { push(Route.Image(it)) },
+                    onCompose = { composing = true },
+                    onLogout = {
+                        prefs.edit().clear().apply()
+                        session = null
+                        followingPosts = emptyList()
+                        discoverPosts = emptyList()
+                        backStack = listOf(Route.Feed)
+                    }
+                )
+                is Route.Profile -> ProfileScreen(
+                    profile = profileData,
+                    posts = profilePosts,
+                    loading = profileLoading,
+                    listState = profileListState,
+                    onBack = { pop() },
+                    onLike = { likePost(active, it) },
+                    onPostClick = { openThread(active, it) },
+                    onAuthorClick = { openProfile(active, it) },
+                    onImageClick = { push(Route.Image(it)) }
+                )
+                is Route.Thread -> ThreadScreen(
+                    rootPost = route.post,
+                    parents = threadParents,
+                    replies = threadReplies,
+                    listState = threadListState,
+                    onBack = { pop() },
+                    onLike = { likePost(active, it) },
+                    onPostClick = { openThread(active, it) },
+                    onAuthorClick = { openProfile(active, it) },
+                    onImageClick = { push(Route.Image(it)) },
+                    onSendReply = { text ->
+                        scope.launch {
+                            val rootPost = threadParents.firstOrNull() ?: route.post
+                            val rootRef = StrongRef(rootPost.uri, rootPost.cid)
+                            val parentRef = StrongRef(route.post.uri, route.post.cid)
+                            client.post(base + "com.atproto.repo.createRecord") {
+                                header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}")
+                                contentType(ContentType.Application.Json)
+                                setBody(
+                                    CreateRecordRequest(
+                                        active.did,
+                                        "app.bsky.feed.post",
+                                        NewPostRecord(
+                                            text = text,
+                                            createdAt = Instant.now().toString(),
+                                            reply = ReplyRef(rootRef, parentRef)
                                         )
                                     )
-                                }
-                                openThread(active, route.post, false)
+                                )
                             }
+                            openThread(active, route.post, false)
                         }
-
-                    is Route.Image -> FullScreenImageViewer(route.url, onClose = { pop() })
-                }
+                    }
+                )
+                is Route.Image -> FullScreenImageViewer(
+                    url = route.url,
+                    onDismiss = { pop() }
+                )
             }
+
 
             if (composing) {
                 ModalBottomSheet(onDismissRequest = { composing = false }) {
