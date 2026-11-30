@@ -289,8 +289,28 @@ fun BskyApp() {
 is Route.Image -> FullScreenImageViewer(route.url, onClose = { pop() })
 }
 }
-if (composing) {
-ModalBottomSheet(onDismissRequest = { composing = false }) {            crashReport?.let { log ->
+            if (composing) {
+                ModalBottomSheet(onDismissRequest = { composing = false }) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp).navigationBarsPadding()) {
+                        OutlinedTextField(draft, { if (it.length <= 300) draft = it }, placeholder = { Text("What's up?") }, modifier = Modifier.fillMaxWidth().height(130.dp))
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("${300 - draft.length}")
+                            Button(onClick = {
+                                scope.launch {
+                                    client.post(base + "com.atproto.repo.createRecord") {
+                                        header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}"); contentType(ContentType.Application.Json)
+                                        setBody(CreateRecordRequest(active.did, "app.bsky.feed.post", NewPostRecord(text = draft, createdAt = Instant.now().toString())))
+                                    }
+                                    draft = ""; composing = false; loadFeed(active, tab, true)
+                                }
+                            }, enabled = draft.isNotBlank()) { Text("Post") }
+                        }
+                    }
+                }
+            }
+
+            crashReport?.let { log ->
                 AlertDialog(
                     onDismissRequest = { crashReport = null },
                     title = { Text("Previous Crash Log Saved") },
@@ -304,25 +324,6 @@ ModalBottomSheet(onDismissRequest = { composing = false }) {            crashRep
                     confirmButton = { TextButton(onClick = { crashReport = null }) { Text("Close") } }
                 )
             }
-
-Column(Modifier.fillMaxWidth().padding(20.dp).navigationBarsPadding()) {
-OutlinedTextField(draft, { if (it.length <= 300) draft = it }, placeholder = { Text("What's up?") }, modifier = Modifier.fillMaxWidth().height(130.dp))
-Spacer(Modifier.height(12.dp))
-Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-Text("${300 - draft.length}")
-Button(onClick = {
-scope.launch {
-client.post(base + "com.atproto.repo.createRecord") {
-header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}"); contentType(ContentType.Application.Json)
-setBody(CreateRecordRequest(active.did, "app.bsky.feed.post", NewPostRecord(text = draft, createdAt = Instant.now().toString())))
-}
-draft = ""; composing = false; loadFeed(active, tab, true)
-}
-}, enabled = draft.isNotBlank()) { Text("Post") }
-}
-}
-}
-}
-}
-}
+        }
+    }
 }
