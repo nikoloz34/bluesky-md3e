@@ -12,6 +12,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -107,7 +109,8 @@ fun BskyApp() {
     var backStack by remember { mutableStateOf<List<Route>>(listOf(Route.Feed)) }
     var goingBack by remember { mutableStateOf(false) }
     var backProgress by remember { mutableFloatStateOf(0f) }
-
+ val feedListState = rememberLazyListState()
+ var profileListState by remember { mutableStateOf(LazyListState()) }
     var profileData by remember { mutableStateOf<AuthorProfile?>(null) }
     var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
     var profileCursor by remember { mutableStateOf<String?>(null) }
@@ -139,7 +142,7 @@ fun BskyApp() {
     fun openProfile(s: SessionResponse, author: AuthorProfile, reset: Boolean = true) = scope.launch {
         if (loading && !reset) return@launch
         loading = true
-        if (reset) { profileData = author; profilePosts = emptyList(); profileCursor = null; push(Route.Profile(author)) }
+        if (reset) {profileListState = LazyListState(); profileData = author; profilePosts = emptyList(); profileCursor = null; push(Route.Profile(author)) }
         try {
             if (reset) {
                 profileData = client.get(base + "app.bsky.actor.getProfile") {
@@ -246,7 +249,7 @@ fun BskyApp() {
                 label = "route_anim"
             ) { route ->
                 when (route) {
-                    is Route.Feed -> FeedScreen(
+                    is Route.Feed -> FeedScreen(listState = feedListState,
                         tab = tab, posts = posts, loading = loading, hasMore = cursor != null,
                         onTabChange = { tab = it; loadFeed(active, it, true) },
                         onLogout = { prefs.edit().clear().apply(); session = null },
@@ -258,7 +261,7 @@ fun BskyApp() {
                         onImageClick = { push(Route.Image(it)) },
                         onLikeClick = { likePost(active, it) }
                     )
-                    is Route.Profile -> ProfileScreen(
+                    is Route.Profile -> ProfileScreen(listState = profileListState,
                         prof = profileData ?: route.author, posts = profilePosts, loading = loading, hasMore = profileCursor != null,
                         onLoadMore = { openProfile(active, route.author, false) },
                         onBack = { pop() },
