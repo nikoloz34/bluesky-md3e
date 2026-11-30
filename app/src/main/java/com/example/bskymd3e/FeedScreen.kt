@@ -25,6 +25,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
+import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -129,8 +137,12 @@ fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
 
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit) {
     val uriHandler = LocalUriHandler.current
+    val clipboardManager = LocalClipboardManager.current
+val haptic = LocalHapticFeedback.current
+val context = LocalContext.current
     ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().clickable { onPostClick() }) {
         Column(Modifier.padding(16.dp)) {
             if (parentPost != null) {
@@ -186,14 +198,25 @@ fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> 
                         ext.uri.substringAfter("://").substringBefore("/").removePrefix("www.")
                     }
                     Surface(
+                                            Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                if (ext.uri.isNotBlank()) runCatching { uriHandler.openUri(ext.uri) }
-                            }
+                            .combinedClickable(
+                                onClick = {
+                                    if (ext.uri.isNotBlank()) runCatching { uriHandler.openUri(ext.uri) }
+                                },
+                                onLongClick = {
+                                    if (ext.uri.isNotBlank()) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        clipboardManager.setText(AnnotatedString(ext.uri))
+                                        Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            )
                     ) {
+
                         Column {
                             if (ext.thumb != null) {
                                 AsyncImage(
