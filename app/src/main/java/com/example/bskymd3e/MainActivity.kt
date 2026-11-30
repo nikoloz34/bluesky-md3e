@@ -161,8 +161,12 @@ fun BskyApp() {
     }
 
     fun openThread(s: SessionResponse, post: PostView, pushRoute: Boolean = true) = scope.launch {
-             if (pushRoute) { threadListState = LazyListState(); threadParents = emptyList(); threadReplies = emptyList(); push(Route.Thread(post)) }
-        if (pushRoute) { threadParents = emptyList(); threadReplies = emptyList(); push(Route.Thread(post)) }
+             if (pushRoute) {
+        threadListState = LazyListState()
+        threadParents = emptyList()
+        threadReplies = emptyList()
+        push(Route.Thread(post))
+             }
         try {
             val res: ThreadResponse = client.get(base + "app.bsky.feed.getPostThread") {
                 header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("uri", post.uri); parameter("depth", 2); parameter("parentHeight", 10)
