@@ -1,5 +1,8 @@
 package com.example.bskymd3e
 
+import android.view.ViewGroup
+import androidx.annotation.OptIn
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,16 +14,24 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@kotlin.OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FeedScreen(
     tab: Int,
@@ -58,7 +69,7 @@ fun FeedScreen(
                     else IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Rounded.Logout, "Logout") }
                 }
             }
-                        itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
+            itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
                 if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
                 PostCard(
                     post = item.post,
@@ -69,7 +80,6 @@ fun FeedScreen(
                     onLikeClick = { onLikeClick(item.post) }
                 )
             }
-
         }
         HorizontalFloatingToolbar(
             expanded = true,
@@ -80,6 +90,7 @@ fun FeedScreen(
         ) { IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "Refresh") } }
     }
 }
+
 @Composable
 fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit) {
     ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().clickable { onPostClick() }) {
@@ -98,19 +109,12 @@ fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> 
                             fontWeight = FontWeight.SemiBold
                         )
                         if (parentPost.record.text.isNotBlank()) {
-                            Text(
-                                text = parentPost.record.text,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2
-                            )
+                            Text(parentPost.record.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                         }
                     }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onAuthorClick() }) {
-
-
                 AsyncImage(model = post.author.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp).clip(CircleShape))
                 Spacer(Modifier.width(12.dp))
                 Column {
@@ -118,17 +122,40 @@ fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> 
                     Text("@${post.author.handle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-
             if (post.record.text.isNotBlank()) { Spacer(Modifier.height(10.dp)); Text(post.record.text, style = MaterialTheme.typography.bodyLarge) }
-            post.embed?.images?.firstOrNull()?.let { img ->
+
+            val activeEmbed = post.embed?.media ?: post.embed
+            // 1. Photos
+            activeEmbed?.images?.firstOrNull()?.let { img ->
                 Spacer(Modifier.height(10.dp))
                 AsyncImage(
                     model = img.thumb,
                     contentDescription = img.alt,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(16.dp)).clickable { onImageClick(img.fullsize.ifBlank { img.thumb }) }
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp)).clickable { onImageClick(img.fullsize.ifBlank { img.thumb }) }
                 )
             }
+            // 2. Native HLS Videos
+            activeEmbed?.playlist?.let { hlsUrl ->
+                Spacer(Modifier.height(10.dp))
+                InlineVideoPlayer(playlistUrl = hlsUrl, thumbnailUrl = activeEmbed.thumbnail)
+            }
+            // 3. Tenor GIFs / External Media
+            activeEmbed?.external?.let { ext ->
+                if (ext.uri.contains(".mp4") || ext.uri.contains("tenor.com")) {
+                    Spacer(Modifier.height(10.dp))
+                    InlineVideoPlayer(playlistUrl = ext.uri, thumbnailUrl = ext.thumb, isGif = true)
+                } else if (ext.thumb != null) {
+                    Spacer(Modifier.height(10.dp))
+                    AsyncImage(
+                        model = ext.thumb,
+                        contentDescription = ext.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(16.dp)).clickable { onImageClick(ext.thumb) }
+                    )
+                }
+            }
+
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -148,3 +175,46 @@ fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> 
         }
     }
 }
+
+@OptIn(UnstableApi::class)
+@Composable
+fun InlineVideoPlayer(playlistUrl: String, thumbnailUrl: String?, isGif: Boolean = false) {
+    val ctx = LocalContext.current
+    var playing by remember { mutableStateOf(isGif) }
+
+    if (!playing) {
+        Box(
+            Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black).clickable { playing = true },
+            contentAlignment = Alignment.Center
+        ) {
+            if (thumbnailUrl != null) {
+                AsyncImage(model = thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+FilledTonalIconButton(onClick = { playing = true }, modifier = Modifier.size(52.dp)) {
+Icon(Icons.Rounded.PlayArrow, "Play Video", modifier = Modifier.size(32.dp))
+}
+}
+} else {
+val exoPlayer = remember(playlistUrl) {
+ExoPlayer.Builder(ctx).build().apply {
+setMediaItem(MediaItem.fromUri(playlistUrl))
+repeatMode = if (isGif) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+volume = if (isGif) 0f else 1f
+prepare()
+playWhenReady = true
+}
+}
+DisposableEffect(exoPlayer) { onDispose { exoPlayer.release() } }
+AndroidView(
+factory = {
+PlayerView(it).apply {
+player = exoPlayer
+useController = !isGif
+layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 650)
+}
+},
+modifier = Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(16.dp))
+)
+}
+}
+
