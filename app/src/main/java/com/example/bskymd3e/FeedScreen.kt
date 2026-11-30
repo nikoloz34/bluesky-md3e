@@ -177,7 +177,6 @@ fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> 
                 InlineVideoPlayer(playlistUrl = hlsUrl, thumbnailUrl = activeEmbed.thumbnail)
             }
             activeEmbed?.external?.let { ext ->
-                        activeEmbed?.external?.let { ext ->
                 if (ext.uri.contains(".mp4") || ext.uri.contains("tenor.com")) {
                     Spacer(Modifier.height(10.dp))
                     InlineVideoPlayer(playlistUrl = ext.uri, thumbnailUrl = ext.thumb, isGif = true)
