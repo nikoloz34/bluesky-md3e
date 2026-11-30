@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,6 +43,7 @@ fun FeedScreen(
     posts: List<FeedViewPost>,
     loading: Boolean,
     hasMore: Boolean,
+    listState: LazyListState = rememberLazyListState(),
     onTabChange: (Int) -> Unit,
     onLogout: () -> Unit,
     onLoadMore: () -> Unit,
@@ -52,11 +55,15 @@ fun FeedScreen(
     onLikeClick: (PostView) -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val collapsed = scrollBehavior.state.collapsedFraction
+    val barAlpha = (1f - collapsed) * 0.94f
+    val barBg = MaterialTheme.colorScheme.background.copy(alpha = barAlpha)
+
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                modifier = Modifier.graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
+                modifier = Modifier.background(barBg).graphicsLayer { alpha = 1f - collapsed },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 title = {
@@ -74,11 +81,12 @@ fun FeedScreen(
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
-                Modifier.fillMaxSize(),
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = innerPadding.calculateBottomPadding() + 96.dp, start = 12.dp, end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
+                itemsIndexed(posts, key = { idx, it -> "${idx}_${it.post.uri}" }) { idx, item ->
                     if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
                     PostCard(
                         post = item.post,
@@ -90,7 +98,7 @@ fun FeedScreen(
                     )
                 }
             }
-            StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
+            StatusBarScrim(collapsed, Modifier.align(Alignment.TopCenter))
             HorizontalFloatingToolbar(
                 expanded = true,
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
@@ -99,19 +107,24 @@ fun FeedScreen(
         }
     }
 }
+
 @Composable
 fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
-    val alpha = collapsedFraction * 0.88f
-    if (alpha > 0f) {
+    val alpha = collapsedFraction * 0.92f
+    if (alpha > 0.01f) {
         val bg = MaterialTheme.colorScheme.background
+        val topH = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp
         Box(
             modifier
                 .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(Brush.verticalGradient(listOf(bg.copy(alpha = alpha), Color.Transparent)))
+                .height(topH)
+                .background(Brush.verticalGradient(listOf(bg.copy(alpha = alpha), bg.copy(alpha = alpha * 0.5f), Color.Transparent)))
         )
     }
 }
+
+
+
 
 @Composable
 fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit) {
