@@ -3,6 +3,8 @@ package com.example.bskymd3e
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
@@ -44,6 +46,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+                val crashFile = File(filesDir, "last_crash.txt")
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            val trace = "${Instant.now()}\n${throwable.stackTraceToString()}"
+            runCatching { crashFile.writeText(trace) }
+            runCatching {
+                val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                File(dl, "bsky_crash_log.txt").writeText(trace)
+            }
+            defaultHandler?.uncaughtException(thread, throwable)
+        }
+
         setContent {
             val ctx = LocalContext.current
             val dark = isSystemInDarkTheme()
@@ -69,7 +83,11 @@ fun BskyApp() {
     val scope = rememberCoroutineScope()
     val client = remember {
         HttpClient(Android) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; encodeDefaults = true }) } }
+    }    var crashReport by remember {
+        val f = File(ctx.filesDir, "last_crash.txt")
+        mutableStateOf(if (f.exists()) f.readText().also { f.delete() } else null)
     }
+
 
     var session by remember {
         val jwt = prefs.getString("jwt", null); val did = prefs.getString("did", null); val h = prefs.getString("handle", null)
@@ -269,7 +287,21 @@ is Route.Image -> FullScreenImageViewer(route.url, onClose = { pop() })
 }
 }
 if (composing) {
-ModalBottomSheet(onDismissRequest = { composing = false }) {
+ModalBottomSheet(onDismissRequest = { composing = false }) {            crashReport?.let { log ->
+                AlertDialog(
+                    onDismissRequest = { crashReport = null },
+                    title = { Text("Previous Crash Log Saved") },
+                    text = {
+                        Column(Modifier.heightIn(max = 300.dp)) {
+                            Text("Saved to Downloads/bsky_crash_log.txt:", style = MaterialTheme.typography.labelMedium)
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedTextField(value = log, onValueChange = {}, readOnly = true, textStyle = MaterialTheme.typography.bodySmall)
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { crashReport = null }) { Text("Close") } }
+                )
+            }
+
 Column(Modifier.fillMaxWidth().padding(20.dp).navigationBarsPadding()) {
 OutlinedTextField(draft, { if (it.length <= 300) draft = it }, placeholder = { Text("What's up?") }, modifier = Modifier.fillMaxWidth().height(130.dp))
 Spacer(Modifier.height(12.dp))
