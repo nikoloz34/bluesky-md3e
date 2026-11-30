@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -33,6 +35,7 @@ fun ProfileScreen(
     posts: List<FeedViewPost>,
     loading: Boolean,
     hasMore: Boolean,
+    listState: LazyListState = rememberLazyListState(),
     onLoadMore: () -> Unit,
     onBack: () -> Unit,
     onPostClick: (PostView) -> Unit,
@@ -44,7 +47,7 @@ fun ProfileScreen(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                modifier = Modifier.graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
+                modifier = Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f)).graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
@@ -54,6 +57,8 @@ fun ProfileScreen(
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
+                state = listState,
+    modifier = Modifier.fillMaxSize(),
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = 32.dp, start = 12.dp, end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -100,7 +105,7 @@ fun ThreadScreen(
         modifier = Modifier.fillMaxSize().imePadding().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                modifier = Modifier.graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
+                modifier = Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f)).graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
