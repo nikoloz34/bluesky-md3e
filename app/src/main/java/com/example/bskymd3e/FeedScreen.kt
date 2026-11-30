@@ -25,6 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -76,6 +81,7 @@ fun FeedScreen(
                 modifier = Modifier.background(barBg).graphicsLayer { alpha = 1f - collapsed },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 title = {
                     SingleChoiceSegmentedButtonRow {
                         SegmentedButton(selected = tab == 0, onClick = { onTabChange(0) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Following") }
@@ -92,7 +98,10 @@ fun FeedScreen(
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+    .fillMaxSize()
+    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+
                 contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = innerPadding.calculateBottomPadding() + 96.dp, start = 12.dp, end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -111,7 +120,11 @@ fun FeedScreen(
             StatusBarScrim(collapsed, Modifier.align(Alignment.TopCenter))
             HorizontalFloatingToolbar(
                 expanded = true,
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+                modifier = Modifier
+    .align(Alignment.BottomCenter)
+    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+    .padding(bottom = 12.dp),
+
                 floatingActionButton = { FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onCompose) { Icon(Icons.Rounded.Edit, "Post") } }
             ) { IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "Refresh") } }
         }
