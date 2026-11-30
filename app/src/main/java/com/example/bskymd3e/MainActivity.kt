@@ -276,9 +276,7 @@ fun BskyApp() {
                         onImageClick = { push(Route.Image(it)) },
                         onLikeClick = { likePost(active, it) }
                     )
-                                when (val route = r) {
-                                )
-                is Route.Thread -> ThreadScreen(
+                                                is Route.Thread -> ThreadScreen(
                     listState = threadListState,
                     rootPost = route.post,
                     parents = threadParents,
@@ -317,13 +315,7 @@ fun BskyApp() {
                     onClose = { pop() }
                 )
             }
-        }
 
-                is Route.Image -> FullScreenImageViewer(
-                    url = route.url,
-                    onDismiss = { pop() }
-                )
-            }
 
 
             if (composing) {
