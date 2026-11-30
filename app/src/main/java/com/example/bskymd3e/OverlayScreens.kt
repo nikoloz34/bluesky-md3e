@@ -75,6 +75,7 @@ fun ThreadScreen(
     replies: List<PostView>,
     onBack: () -> Unit,
     onAuthorClick: (AuthorProfile) -> Unit,
+    onPostClick: (PostView) -> Unit,
     onImageClick: (String) -> Unit,
     onLikeClick: (PostView) -> Unit,
     onSendReply: (String) -> Unit
@@ -94,7 +95,7 @@ fun ThreadScreen(
                     }
                 }
                 items(parents, key = { "p_${it.uri}" }) { p ->
-                    PostCard(p, onAuthorClick = { onAuthorClick(p.author) }, onPostClick = {}, onImageClick = onImageClick, onLikeClick = { onLikeClick(p) })
+                    PostCard(p, onAuthorClick = { onAuthorClick(p.author) }, onPostClick = { onPostClick(p) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(p) })
                 }
                 item {
                     PostCard(
@@ -108,7 +109,7 @@ fun ThreadScreen(
                 }
                 item { Text("Replies (${replies.size})", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) }
                 items(replies, key = { it.uri }) { rep ->
-                    PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = {}, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) })
+                    PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = { onPostClick(rep) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) })
                 }
             }
             Surface(tonalElevation = 3.dp) {
