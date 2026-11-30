@@ -1,52 +1,40 @@
 package com.example.bskymd3e
 
-import android.view.ViewGroup
-import androidx.annotation.OptIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 
-@kotlin.OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeedScreen(
-    tab: Int,
+fun ProfileScreen(
+    prof: AuthorProfile,
     posts: List<FeedViewPost>,
     loading: Boolean,
     hasMore: Boolean,
-    onTabChange: (Int) -> Unit,
-    onLogout: () -> Unit,
     onLoadMore: () -> Unit,
-    onRefresh: () -> Unit,
-    onCompose: () -> Unit,
-    onAuthorClick: (AuthorProfile) -> Unit,
+    onBack: () -> Unit,
     onPostClick: (PostView) -> Unit,
     onImageClick: (String) -> Unit,
     onLikeClick: (PostView) -> Unit
@@ -58,66 +46,61 @@ fun FeedScreen(
             TopAppBar(
                 modifier = Modifier.graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
                 scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent
-                ),
-                title = {
-                    SingleChoiceSegmentedButtonRow {
-                        SegmentedButton(selected = tab == 0, onClick = { onTabChange(0) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Following") }
-                        SegmentedButton(selected = tab == 1, onClick = { onTabChange(1) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Discover") }
-                    }
-                },
-                actions = {
-                    if (loading) LoadingIndicator(Modifier.size(28.dp).padding(end = 12.dp))
-                    else IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Rounded.Logout, "Logout") }
-                }
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+                title = { Text(prof.displayName?.ifBlank { prof.handle } ?: prof.handle, maxLines = 1) }
             )
         }
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    top = innerPadding.calculateTopPadding() + 4.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 96.dp,
-                    start = 12.dp,
-                    end = 12.dp
-                ),
+                contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = 32.dp, start = 12.dp, end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                item {
+                    Column(Modifier.padding(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AsyncImage(model = prof.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(CircleShape))
+                            Spacer(Modifier.width(14.dp))
+                            Column {
+                                Text(prof.displayName ?: prof.handle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text("@${prof.handle}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${prof.followersCount} followers · ${prof.followsCount} following", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        prof.description?.let { Text(it, modifier = Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium) }
+                    }
+                }
                 itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
                     if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
-                    PostCard(
-                        post = item.post,
-                        parentPost = item.reply?.parent,
-                        onAuthorClick = { onAuthorClick(item.post.author) },
-                        onPostClick = { onPostClick(item.post) },
-                        onImageClick = onImageClick,
-                        onLikeClick = { onLikeClick(item.post) }
-                    )
+                    PostCard(item.post, onAuthorClick = {}, onPostClick = { onPostClick(item.post) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(item.post) })
                 }
             }
-            HorizontalFloatingToolbar(
-                         val scrimAlpha = scrollBehavior.state.collapsedFraction * 0.88f
-         if (scrimAlpha > 0f) {
-             val bg = MaterialTheme.colorScheme.background
-             Box(
-                 Modifier
-                     .align(Alignment.TopCenter)
-                     .fillMaxWidth()
-                     .windowInsetsTopHeight(WindowInsets.statusBars)
-                     .background(Brush.verticalGradient(listOf(bg.copy(alpha = scrimAlpha), Color.Transparent)))
-             )
-         }
-
+            StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
+             HorizontalFloatingToolbar(
                 expanded = true,
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
-                floatingActionButton = {
-                    FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onCompose) { Icon(Icons.Rounded.Edit, "Post") }
-                }
+                floatingActionButton = { FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onCompose) { Icon(Icons.Rounded.Edit, "Post") } }
             ) { IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "Refresh") } }
         }
+    }
+}
+
+@Composable
+fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
+    val alpha = collapsedFraction * 0.88f
+    if (alpha > 0f) {
+        val bg = MaterialTheme.colorScheme.background
+        Box(
+            modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(Brush.verticalGradient(listOf(bg.copy(alpha = alpha), Color.Transparent)))
+        )
+    }
+}
+       }
     }
 }
 
