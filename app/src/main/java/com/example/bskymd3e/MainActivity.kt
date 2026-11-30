@@ -277,46 +277,14 @@ fun BskyApp() {
                         onLikeClick = { likePost(active, it) }
                     )
                                 when (val route = r) {
-                is Route.Feed -> FeedScreen(
-                    handle = active.handle,
-                    feedTab = feedTab,
-                    onTabChange = { feedTab = it; loadFeed(active, it, true) },
-                    posts = if (feedTab == 0) followingPosts else discoverPosts,
-                    loading = loading,
-                    listState = if (feedTab == 0) followingListState else discoverListState,
-                    onRefresh = { loadFeed(active, feedTab, true) },
-                    onLoadMore = { loadFeed(active, feedTab, false) },
-                    onLike = { likePost(active, it) },
-                    onPostClick = { openThread(active, it) },
-                    onAuthorClick = { openProfile(active, it) },
-                    onImageClick = { push(Route.Image(it)) },
-                    onCompose = { composing = true },
-                    onLogout = {
-                        prefs.edit().clear().apply()
-                        session = null
-                        followingPosts = emptyList()
-                        discoverPosts = emptyList()
-                        backStack = listOf(Route.Feed)
-                    }
-                )
-                is Route.Profile -> ProfileScreen(
-                    profile = profileData,
-                    posts = profilePosts,
-                    loading = profileLoading,
-                    listState = profileListState,
-                    onBack = { pop() },
-                    onLike = { likePost(active, it) },
-                    onPostClick = { openThread(active, it) },
-                    onAuthorClick = { openProfile(active, it) },
-                    onImageClick = { push(Route.Image(it)) }
-                )
+                                )
                 is Route.Thread -> ThreadScreen(
+                    listState = threadListState,
                     rootPost = route.post,
                     parents = threadParents,
                     replies = threadReplies,
-                    listState = threadListState,
                     onBack = { pop() },
-                    onLike = { likePost(active, it) },
+                    onLikeClick = { likePost(active, it) },
                     onPostClick = { openThread(active, it) },
                     onAuthorClick = { openProfile(active, it) },
                     onImageClick = { push(Route.Image(it)) },
@@ -344,6 +312,13 @@ fun BskyApp() {
                         }
                     }
                 )
+                is Route.Image -> FullScreenImageViewer(
+                    imageUrl = route.url,
+                    onClose = { pop() }
+                )
+            }
+        }
+
                 is Route.Image -> FullScreenImageViewer(
                     url = route.url,
                     onDismiss = { pop() }
