@@ -91,6 +91,7 @@ fun ThreadScreen(
     parents: List<PostView>,
     rootPost: PostView,
     replies: List<PostView>,
+    listState: LazyListState = rememberLazyListState(),
     onBack: () -> Unit,
     onAuthorClick: (AuthorProfile) -> Unit,
     onPostClick: (PostView) -> Unit,
@@ -135,6 +136,7 @@ fun ThreadScreen(
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
+                state = listState,
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = innerPadding.calculateBottomPadding() + 12.dp, start = 12.dp, end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
