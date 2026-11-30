@@ -238,7 +238,7 @@ fun BskyApp() {
                 val s = 1f - (backProgress * 0.12f); scaleX = s; scaleY = s; translationX = backProgress * 60f
             }.clip(RoundedCornerShape((backProgress * 32).dp)) else Modifier.fillMaxSize()
 
-            AnimatedContent(
+                        AnimatedContent(
                 targetState = currentRoute,
                 modifier = scaleMod,
                 transitionSpec = {
@@ -248,7 +248,8 @@ fun BskyApp() {
                 label = "route_anim"
             ) { route ->
                 when (route) {
-                    is Route.Feed -> FeedScreen(listState = feedListState,
+                    is Route.Feed -> FeedScreen(
+                        listState = feedListState,
                         tab = tab, posts = posts, loading = loading, hasMore = cursor != null,
                         onTabChange = { tab = it; loadFeed(active, it, true) },
                         onLogout = { prefs.edit().clear().apply(); session = null },
@@ -260,7 +261,8 @@ fun BskyApp() {
                         onImageClick = { push(Route.Image(it)) },
                         onLikeClick = { likePost(active, it) }
                     )
-                    is Route.Profile -> ProfileScreen(listState = profileListState,
+                    is Route.Profile -> ProfileScreen(
+                        listState = profileListState,
                         prof = profileData ?: route.author, posts = profilePosts, loading = loading, hasMore = profileCursor != null,
                         onLoadMore = { openProfile(active, route.author, false) },
                         onBack = { pop() },
@@ -285,10 +287,11 @@ fun BskyApp() {
                                 openThread(active, route.post, false)
                             }
                         }
-                        )
-is Route.Image -> FullScreenImageViewer(route.url, onClose = { pop() })
-}
-)
+                    )
+                    is Route.Image -> FullScreenImageViewer(route.url, onClose = { pop() })
+                }
+            }
+
             if (composing) {
                 ModalBottomSheet(onDismissRequest = { composing = false }) {
                     Column(Modifier.fillMaxWidth().padding(20.dp).navigationBarsPadding()) {
