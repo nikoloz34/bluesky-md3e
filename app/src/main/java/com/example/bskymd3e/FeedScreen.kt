@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -128,6 +130,7 @@ fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
 
 @Composable
 fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
     ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().clickable { onPostClick() }) {
         Column(Modifier.padding(16.dp)) {
             if (parentPost != null) {
@@ -174,19 +177,61 @@ fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> 
                 InlineVideoPlayer(playlistUrl = hlsUrl, thumbnailUrl = activeEmbed.thumbnail)
             }
             activeEmbed?.external?.let { ext ->
+                        activeEmbed?.external?.let { ext ->
                 if (ext.uri.contains(".mp4") || ext.uri.contains("tenor.com")) {
                     Spacer(Modifier.height(10.dp))
                     InlineVideoPlayer(playlistUrl = ext.uri, thumbnailUrl = ext.thumb, isGif = true)
-                } else if (ext.thumb != null) {
+                } else {
                     Spacer(Modifier.height(10.dp))
-                    AsyncImage(
-                        model = ext.thumb,
-                        contentDescription = ext.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(16.dp)).clickable { onImageClick(ext.thumb) }
-                    )
+                    val domain = remember(ext.uri) {
+                        ext.uri.substringAfter("://").substringBefore("/").removePrefix("www.")
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (ext.uri.isNotBlank()) runCatching { uriHandler.openUri(ext.uri) }
+                            }
+                    ) {
+                        Column {
+                            if (ext.thumb != null) {
+                                AsyncImage(
+                                    model = ext.thumb,
+                                    contentDescription = ext.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 200.dp)
+                                )
+                            }
+                            Column(Modifier.padding(12.dp)) {
+                                if (domain.isNotBlank()) {
+                                    Text(
+                                        text = domain,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (ext.title.isNotBlank()) {
+                                    Text(
+                                        text = ext.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
+
 
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
