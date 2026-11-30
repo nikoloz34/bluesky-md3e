@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -31,7 +32,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 
-@kotlin.OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@kotlin.OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FeedScreen(
     tab: Int,
@@ -48,46 +49,56 @@ fun FeedScreen(
     onImageClick: (String) -> Unit,
     onLikeClick: (PostView) -> Unit
 ) {
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp,
-                bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp,
-                start = 12.dp,
-                end = 12.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    Scaffold(
+        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            TopAppBar(
+                scrollBehavior = scrollBehavior,
+                title = {
                     SingleChoiceSegmentedButtonRow {
                         SegmentedButton(selected = tab == 0, onClick = { onTabChange(0) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Following") }
                         SegmentedButton(selected = tab == 1, onClick = { onTabChange(1) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Discover") }
                     }
-                    if (loading) LoadingIndicator(Modifier.size(28.dp))
+                },
+                actions = {
+                    if (loading) LoadingIndicator(Modifier.size(28.dp).padding(end = 12.dp))
                     else IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Rounded.Logout, "Logout") }
                 }
-            }
-            itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
-                if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
-                PostCard(
-                    post = item.post,
-                    parentPost = item.reply?.parent,
-                    onAuthorClick = { onAuthorClick(item.post.author) },
-                    onPostClick = { onPostClick(item.post) },
-                    onImageClick = onImageClick,
-                    onLikeClick = { onLikeClick(item.post) }
-                )
-            }
+            )
         }
-        HorizontalFloatingToolbar(
-            expanded = true,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
-            floatingActionButton = {
-                FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onCompose) { Icon(Icons.Rounded.Edit, "Post") }
+    ) { innerPadding ->
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = innerPadding.calculateTopPadding() + 4.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 96.dp,
+                    start = 12.dp,
+                    end = 12.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
+                    if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
+                    PostCard(
+                        post = item.post,
+                        parentPost = item.reply?.parent,
+                        onAuthorClick = { onAuthorClick(item.post.author) },
+                        onPostClick = { onPostClick(item.post) },
+                        onImageClick = onImageClick,
+                        onLikeClick = { onLikeClick(item.post) }
+                    )
+                }
             }
-        ) { IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "Refresh") } }
+            HorizontalFloatingToolbar(
+                expanded = true,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+                floatingActionButton = {
+                    FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onCompose) { Icon(Icons.Rounded.Edit, "Post") }
+                }
+            ) { IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "Refresh") } }
+        }
     }
 }
 
@@ -125,7 +136,6 @@ fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> 
             if (post.record.text.isNotBlank()) { Spacer(Modifier.height(10.dp)); Text(post.record.text, style = MaterialTheme.typography.bodyLarge) }
 
             val activeEmbed = post.embed?.media ?: post.embed
-            // 1. Photos
             activeEmbed?.images?.firstOrNull()?.let { img ->
                 Spacer(Modifier.height(10.dp))
                 AsyncImage(
@@ -135,12 +145,10 @@ fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> 
                     modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp)).clickable { onImageClick(img.fullsize.ifBlank { img.thumb }) }
                 )
             }
-            // 2. Native HLS Videos
             activeEmbed?.playlist?.let { hlsUrl ->
                 Spacer(Modifier.height(10.dp))
                 InlineVideoPlayer(playlistUrl = hlsUrl, thumbnailUrl = activeEmbed.thumbnail)
             }
-            // 3. Tenor GIFs / External Media
             activeEmbed?.external?.let { ext ->
                 if (ext.uri.contains(".mp4") || ext.uri.contains("tenor.com")) {
                     Spacer(Modifier.height(10.dp))
@@ -186,10 +194,10 @@ fun InlineVideoPlayer(playlistUrl: String, thumbnailUrl: String?, isGif: Boolean
         Box(
             Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black).clickable { playing = true },
             contentAlignment = Alignment.Center
-        ) {
-            if (thumbnailUrl != null) {
-                AsyncImage(model = thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            }
+) {
+if (thumbnailUrl != null) {
+AsyncImage(model = thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+}
 FilledTonalIconButton(onClick = { playing = true }, modifier = Modifier.size(52.dp)) {
 Icon(Icons.Rounded.PlayArrow, "Play Video", modifier = Modifier.size(32.dp))
 }
@@ -217,4 +225,3 @@ modifier = Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(16.dp)
 )
 }
 }
-
