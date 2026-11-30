@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -20,12 +19,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     prof: AuthorProfile,
@@ -38,15 +39,24 @@ fun ProfileScreen(
     onImageClick: (String) -> Unit,
     onLikeClick: (PostView) -> Unit
 ) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    Scaffold(
+        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            TopAppBar(
+                scrollBehavior = scrollBehavior,
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+                title = { Text(prof.displayName?.ifBlank { prof.handle } ?: prof.handle, maxLines = 1) }
+            )
+        }
+    ) { innerPadding ->
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp, bottom = 32.dp, start = 12.dp, end = 12.dp),
+            contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = 32.dp, start = 12.dp, end = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item(contentType = "header") {
+            item {
                 Column(Modifier.padding(4.dp)) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AsyncImage(model = prof.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(CircleShape))
                         Spacer(Modifier.width(14.dp))
@@ -59,7 +69,7 @@ fun ProfileScreen(
                     prof.description?.let { Text(it, modifier = Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium) }
                 }
             }
-            itemsIndexed(posts, key = { _, it -> it.post.uri }, contentType = { _, _ -> "post" }) { idx, item ->
+            itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
                 if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
                 PostCard(item.post, onAuthorClick = {}, onPostClick = { onPostClick(item.post) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(item.post) })
             }
@@ -67,7 +77,7 @@ fun ProfileScreen(
     }
 }
 
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThreadScreen(
     parents: List<PostView>,
@@ -81,37 +91,17 @@ fun ThreadScreen(
     onSendReply: (String) -> Unit
 ) {
     var replyText by remember { mutableStateOf("") }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().imePadding()) {
-            LazyColumn(
-                Modifier.weight(1f),
-                contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp, bottom = 16.dp, start = 12.dp, end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-                        Text("Thread", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    }
-                }
-                items(parents, key = { "p_${it.uri}" }) { p ->
-                    PostCard(p, onAuthorClick = { onAuthorClick(p.author) }, onPostClick = { onPostClick(p) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(p) })
-                }
-                item {
-                    PostCard(
-                        rootPost,
-                        parentPost = null,
-                        onAuthorClick = { onAuthorClick(rootPost.author) },
-                        onPostClick = {},
-                        onImageClick = onImageClick,
-                        onLikeClick = { onLikeClick(rootPost) }
-                    )
-                }
-                item { Text("Replies (${replies.size})", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) }
-                items(replies, key = { it.uri }) { rep ->
-                    PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = { onPostClick(rep) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) })
-                }
-            }
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    Scaffold(
+        modifier = Modifier.fillMaxSize().imePadding().nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            TopAppBar(
+                scrollBehavior = scrollBehavior,
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+                title = { Text("Thread", fontWeight = FontWeight.Bold) }
+            )
+        },
+        bottomBar = {
             Surface(tonalElevation = 3.dp) {
                 Row(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -132,9 +122,37 @@ fun ThreadScreen(
                 }
             }
         }
+    ) { innerPadding ->
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding() + 4.dp,
+                bottom = innerPadding.calculateBottomPadding() + 12.dp,
+                start = 12.dp,
+                end = 12.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(parents, key = { "p_${it.uri}" }) { p ->
+                PostCard(p, onAuthorClick = { onAuthorClick(p.author) }, onPostClick = { onPostClick(p) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(p) })
+            }
+            item {
+                PostCard(
+                    rootPost,
+                    parentPost = null,
+                    onAuthorClick = { onAuthorClick(rootPost.author) },
+                    onPostClick = {},
+                    onImageClick = onImageClick,
+                    onLikeClick = { onLikeClick(rootPost) }
+                )
+            }
+            item { Text("Replies (${replies.size})", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) }
+            items(replies, key = { it.uri }) { rep ->
+                PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = { onPostClick(rep) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) })
+            }
+        }
     }
 }
-
 
 @Composable
 fun FullScreenImageViewer(imageUrl: String, onClose: () -> Unit) {
@@ -164,4 +182,5 @@ fun FullScreenImageViewer(imageUrl: String, onClose: () -> Unit) {
             modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
         ) { Icon(Icons.Rounded.Close, "Close") }
     }
+
 }
