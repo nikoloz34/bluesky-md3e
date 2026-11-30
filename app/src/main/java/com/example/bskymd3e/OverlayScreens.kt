@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,57 +46,41 @@ fun ProfileScreen(
             TopAppBar(
                 modifier = Modifier.graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
                 scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent
-                ),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
                 title = { Text(prof.displayName?.ifBlank { prof.handle } ?: prof.handle, maxLines = 1) }
             )
         }
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = 32.dp, start = 12.dp, end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            }
-            val scrimAlpha = scrollBehavior.state.collapsedFraction * 0.88f
-            if (scrimAlpha > 0f) {
-                val bg = MaterialTheme.colorScheme.background
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .windowInsetsTopHeight(WindowInsets.statusBars)
-                        .background(Brush.verticalGradient(listOf(bg.copy(alpha = scrimAlpha), Color.Transparent)))
-                )
-            }
-        }
-    }
-            item {
-                Column(Modifier.padding(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(model = prof.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(CircleShape))
-                        Spacer(Modifier.width(14.dp))
-                        Column {
-                            Text(prof.displayName ?: prof.handle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("@${prof.handle}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${prof.followersCount} followers · ${prof.followsCount} following", style = MaterialTheme.typography.labelMedium)
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = 32.dp, start = 12.dp, end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    Column(Modifier.padding(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AsyncImage(model = prof.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(CircleShape))
+                            Spacer(Modifier.width(14.dp))
+                            Column {
+                                Text(prof.displayName ?: prof.handle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text("@${prof.handle}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${prof.followersCount} followers · ${prof.followsCount} following", style = MaterialTheme.typography.labelMedium)
+                            }
                         }
+                        prof.description?.let { Text(it, modifier = Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium) }
                     }
-                    prof.description?.let { Text(it, modifier = Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium) }
+                }
+                itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
+                    if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
+                    PostCard(item.post, onAuthorClick = {}, onPostClick = { onPostClick(item.post) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(item.post) })
                 }
             }
-            itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
-                if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
-                PostCard(item.post, onAuthorClick = {}, onPostClick = { onPostClick(item.post) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(item.post) })
-            }
+            StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
         }
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThreadScreen(
@@ -116,12 +99,10 @@ fun ThreadScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize().imePadding().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(modifier = Modifier.graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
+            TopAppBar(
+                modifier = Modifier.graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
                 scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent
-                ),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
                 title = { Text("Thread", fontWeight = FontWeight.Bold) }
             )
@@ -149,47 +130,23 @@ fun ThreadScreen(
         }
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding() + 4.dp,
-                bottom = innerPadding.calculateBottomPadding() + 12.dp,
-                start = 12.dp,
-                end = 12.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = innerPadding.calculateBottomPadding() + 12.dp, start = 12.dp, end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(parents, key = { "p_${it.uri}" }) { p ->
+                    PostCard(p, onAuthorClick = { onAuthorClick(p.author) }, onPostClick = { onPostClick(p) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(p) })
+                }
+                item {
+                    PostCard(rootPost, parentPost = null, onAuthorClick = { onAuthorClick(rootPost.author) }, onPostClick = {}, onImageClick = onImageClick, onLikeClick = { onLikeClick(rootPost) })
+                }
+                item { Text("Replies (${replies.size})", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) }
+                items(replies, key = { it.uri }) { rep ->
+                    PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = { onPostClick(rep) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) })
+                }
             }
-            val scrimAlpha = scrollBehavior.state.collapsedFraction * 0.88f
-            if (scrimAlpha > 0f) {
-                val bg = MaterialTheme.colorScheme.background
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .windowInsetsTopHeight(WindowInsets.statusBars)
-                        .background(Brush.verticalGradient(listOf(bg.copy(alpha = scrimAlpha), Color.Transparent)))
-                )
-            }
-        }
-    }
-            items(parents, key = { "p_${it.uri}" }) { p ->
-                PostCard(p, onAuthorClick = { onAuthorClick(p.author) }, onPostClick = { onPostClick(p) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(p) })
-            }
-            item {
-                PostCard(
-                    rootPost,
-                    parentPost = null,
-                    onAuthorClick = { onAuthorClick(rootPost.author) },
-                    onPostClick = {},
-                    onImageClick = onImageClick,
-                    onLikeClick = { onLikeClick(rootPost) }
-                )
-            }
-            item { Text("Replies (${replies.size})", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) }
-            items(replies, key = { it.uri }) { rep ->
-                PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = { onPostClick(rep) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) })
-            }
+            StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
         }
     }
 }
@@ -213,14 +170,11 @@ fun FullScreenImageViewer(imageUrl: String, onClose: () -> Unit) {
             model = imageUrl,
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y)
+            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y)
         )
         FilledTonalIconButton(
             onClick = onClose,
             modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
         ) { Icon(Icons.Rounded.Close, "Close") }
     }
-
 }
