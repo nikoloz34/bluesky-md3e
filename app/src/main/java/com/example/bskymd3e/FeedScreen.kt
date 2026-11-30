@@ -54,7 +54,12 @@ fun FeedScreen(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                modifier = Modifier.graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
                 scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent
+                ),
                 title = {
                     SingleChoiceSegmentedButtonRow {
                         SegmentedButton(selected = tab == 0, onClick = { onTabChange(0) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Following") }
