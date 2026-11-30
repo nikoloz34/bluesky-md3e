@@ -126,15 +126,20 @@ fun BskyApp() {
 
         
 
-    fun openThread(s: SessionResponse, post: PostView) = scope.launch {
-        selectedThread = post; threadReplies = emptyList()
-        try {
-            val res: ThreadResponse = client.get(base + "app.bsky.feed.getPostThread") {
-                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("uri", post.uri); parameter("depth", 1)
-            }.body()
-            threadReplies = res.thread?.replies?.mapNotNull { it.post } ?: emptyList()
-        } catch (_: Exception) {}
-    }
+     fun openThread(s: SessionResponse, post: PostView) = scope.launch {
+     selectedThread = post; threadParents = emptyList(); threadReplies = emptyList()
+     try {
+         val res: ThreadResponse = client.get(base + "app.bsky.feed.getPostThread") {
+             header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("uri", post.uri); parameter("depth", 2); parameter("parentHeight", 10)
+         }.body()
+         val chain = mutableListOf<PostView>()
+         var cur = res.thread?.parent
+         while (cur?.post != null) { chain.add(0, cur.post); cur = cur.parent }
+         threadParents = chain
+         threadReplies = res.thread?.replies?.mapNotNull { it.post } ?: emptyList()
+     } catch (_: Exception) {}
+ }
+
 
     fun likePost(s: SessionResponse, post: PostView) = scope.launch {
         if (post.viewer?.like != null) return@launch
