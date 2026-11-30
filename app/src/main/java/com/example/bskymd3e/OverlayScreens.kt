@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,11 +56,26 @@ fun ProfileScreen(
             )
         }
     ) { innerPadding ->
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = 32.dp, start = 12.dp, end = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            }
+            val scrimAlpha = scrollBehavior.state.collapsedFraction * 0.88f
+            if (scrimAlpha > 0f) {
+                val bg = MaterialTheme.colorScheme.background
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                        .background(Brush.verticalGradient(listOf(bg.copy(alpha = scrimAlpha), Color.Transparent)))
+                )
+            }
+        }
+    }
             item {
                 Column(Modifier.padding(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -132,6 +148,7 @@ fun ThreadScreen(
             }
         }
     ) { innerPadding ->
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -142,6 +159,20 @@ fun ThreadScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            }
+            val scrimAlpha = scrollBehavior.state.collapsedFraction * 0.88f
+            if (scrimAlpha > 0f) {
+                val bg = MaterialTheme.colorScheme.background
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                        .background(Brush.verticalGradient(listOf(bg.copy(alpha = scrimAlpha), Color.Transparent)))
+                )
+            }
+        }
+    }
             items(parents, key = { "p_${it.uri}" }) { p ->
                 PostCard(p, onAuthorClick = { onAuthorClick(p.author) }, onPostClick = { onPostClick(p) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(p) })
             }
