@@ -83,7 +83,8 @@ fun BskyApp() {
     val scope = rememberCoroutineScope()
     val client = remember {
         HttpClient(Android) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; encodeDefaults = true }) } }
-    }    var crashReport by remember {
+    } 
+    var crashReport by remember {
         val f = File(ctx.filesDir, "last_crash.txt")
         mutableStateOf(if (f.exists()) f.readText().also { f.delete() } else null)
     }
