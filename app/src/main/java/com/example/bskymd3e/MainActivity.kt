@@ -221,7 +221,7 @@ fun BskyApp() {
     } else {
         val active = session!!
         val currentRoute = backStack.last()
-            LaunchedEffect(currentRoute) }
+            LaunchedEffect(currentRoute) {
             if (currentRoute is Route.Thread) openThread(active, currentRoute.post, false)
         }
 
