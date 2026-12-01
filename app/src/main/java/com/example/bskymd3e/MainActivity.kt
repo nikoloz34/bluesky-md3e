@@ -214,8 +214,8 @@ fun BskyApp() {
         val newCount = (post.likeCount + if (isUnliking) -1 else 1).coerceAtLeast(0)
         val optimisticUri = if (isUnliking) null else "pending"
 
-        applyLikeAll(post.uri, newCount, optimisticUri, posts, profilePosts, threadParents, threadReplies, backStack) { p, pp, tp, tr, bs ->
-            posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; backStack = bs
+        applyLikeAll(post.uri, newCount, optimisticUri, posts, profilePosts, threadParents, threadReplies, activeThreadRoot) { p, pp, tp, tr, atr ->
+            posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; backStack = atr
         }
 
         try {
@@ -238,8 +238,8 @@ fun BskyApp() {
                         )
                     )
                 }.body()
-                applyLikeAll(post.uri, newCount, res.uri, posts, profilePosts, threadParents, threadReplies, backStack) { p, pp, tp, tr, bs ->
-                    posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; backStack = bs
+                applyLikeAll(post.uri, newCount, res.uri, posts, profilePosts, threadParents, threadReplies, activeThreadRoot) { p, pp, tp, tr, atr ->
+                    posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; activeThreadRoot = atr
                 }
             }
         } catch (_: Exception) {}
