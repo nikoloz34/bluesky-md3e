@@ -248,14 +248,10 @@ fun BskyApp() {
                 targetState = currentRoute,
                 modifier = scaleMod,
                 transitionSpec = {
-                    if (goingBack) (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { it } + fadeOut())
-                    else (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it / 4 } + fadeOut())
-                },
-                label = "route_anim"
 fun likePost(s: SessionResponse, post: PostView) = scope.launch {
     val existingLikeUri = post.viewer?.like
     val isUnliking = existingLikeUri != null
-    val newCount = ((post.likeCount ?: 0) + if (isUnliking) -1 else 1).coerceAtLeast(0)
+    val newCount = (post.likeCount + if (isUnliking) -1 else 1).coerceAtLeast(0)
 
     fun applyLikeState(p: PostView, likeUri: String?): PostView {
         if (p.uri != post.uri) return p
@@ -279,13 +275,7 @@ fun likePost(s: SessionResponse, post: PostView) = scope.launch {
             client.post(base + "com.atproto.repo.deleteRecord") {
                 header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
                 contentType(ContentType.Application.Json)
-                setBody(
-                    DeleteRecordRequest(
-                        repo = s.did,
-                        collection = "app.bsky.feed.like",
-                        rkey = rkey
-                    )
-                )
+                setBody(DeleteRecordRequest(repo = s.did, collection = "app.bsky.feed.like", rkey = rkey))
             }
         } else {
             val res: CreateRecordResponse = client.post(base + "com.atproto.repo.createRecord") {
