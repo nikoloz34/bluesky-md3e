@@ -314,7 +314,7 @@ fun BskyApp() {
                             listState = feedListState,
                             onTabChange = { tab = it },
                             onLogout = { session = null },
-                            onLoadMore = { loadFeed(active, true) },
+                            onLoadMore = { loadFeed(active, tab, false) },
                             onRefresh = { loadFeed(active) },
                             onCompose = { composing = true },
                             onAuthorClick = { openProfile(active, it) },
