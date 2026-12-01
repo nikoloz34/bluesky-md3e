@@ -36,6 +36,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.time.Instant
+private fun List<PostView>.withUpdatedLike(targetUri: String, newCount: Int, likeUri: String?): List<PostView> =
+    map { p ->
+        if (p.uri != targetUri) p
+        else p.copy(likeCount = newCount, viewer = (p.viewer ?: ViewerState()).copy(like = likeUri))
+    }
+
+private fun List<FeedViewPost>.withUpdatedFeedLike(targetUri: String, newCount: Int, likeUri: String?): List<FeedViewPost> =
+    map { item ->
+        if (item.post.uri != targetUri) item
+        else item.copy(post = item.post.copy(likeCount = newCount, viewer = (item.post.viewer ?: ViewerState()).copy(like = likeUri)))
+    }
 
 sealed interface Route {
     data object Feed : Route
@@ -43,17 +54,6 @@ sealed interface Route {
     data class Thread(val post: PostView) : Route
     data class Image(val url: String) : Route
 }
-private fun List<PostView>.withUpdatedLike(targetUri: String, newCount: Int, likeUri: String?): List<PostView> =
-    map { p ->
-        if (p.uri != targetUri) p
-        else p.copy(likeCount = newCount, viewer = (p.viewer ?: ViewerState()).copy(like = likeUri))
-    }
-private fun List<FeedViewPost>.withUpdatedFeedLike(targetUri: String, newCount: Int, likeUri: String?): List<FeedViewPost> =
-    map { item ->
-        if (item.post.uri != targetUri) item
-        else item.copy(post = item.post.copy(likeCount = newCount, viewer = (item.post.viewer ?: ViewerState()).copy(like = likeUri)))
-    }
-
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -245,13 +245,6 @@ fun BskyApp() {
         PredictiveBackHandler(enabled = backStack.size > 1 || composing) { progressFlow ->
             try {
                 progressFlow.collect { event -> backProgress = event.progress }
-                pop()
-                backProgress = 0f
-            } catch (_: CancellationException) { backProgress = 0f }
-        }
-
-        Box(Modifier.fillMaxSize()) {
-            val scaleMod = if (backProgress > 0f) Modifier.fillMaxSize().graphicsLayer {
 fun likePost(s: SessionResponse, post: PostView) = scope.launch {
     val existingLikeUri = post.viewer?.like
     val isUnliking = existingLikeUri != null
@@ -300,6 +293,3 @@ fun likePost(s: SessionResponse, post: PostView) = scope.launch {
         }
     } catch (_: Exception) {}
 }
-
-
-
