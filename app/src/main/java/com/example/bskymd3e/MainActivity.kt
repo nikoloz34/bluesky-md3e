@@ -48,6 +48,12 @@ private fun List<PostView>.withUpdatedLike(targetUri: String, newCount: Int, lik
         if (p.uri != targetUri) p
         else p.copy(likeCount = newCount, viewer = (p.viewer ?: ViewerState()).copy(like = likeUri))
     }
+private fun List<FeedViewPost>.withUpdatedFeedLike(targetUri: String, newCount: Int, likeUri: String?): List<FeedViewPost> =
+    map { item ->
+        if (item.post.uri != targetUri) item
+        else item.copy(post = item.post.copy(likeCount = newCount, viewer = (item.post.viewer ?: ViewerState()).copy(like = likeUri)))
+    }
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -252,9 +258,8 @@ fun likePost(s: SessionResponse, post: PostView) = scope.launch {
     val newCount = (post.likeCount + if (isUnliking) -1 else 1).coerceAtLeast(0)
     val optimisticUri = if (isUnliking) null else "pending"
 
-    followingPosts = followingPosts.withUpdatedLike(post.uri, newCount, optimisticUri)
-    discoverPosts = discoverPosts.withUpdatedLike(post.uri, newCount, optimisticUri)
-    profilePosts = profilePosts.withUpdatedLike(post.uri, newCount, optimisticUri)
+    posts = posts.withUpdatedFeedLike(post.uri, newCount, optimisticUri)
+    profilePosts = profilePosts.withUpdatedFeedLike(post.uri, newCount, optimisticUri)
     threadParents = threadParents.withUpdatedLike(post.uri, newCount, optimisticUri)
     threadReplies = threadReplies.withUpdatedLike(post.uri, newCount, optimisticUri)
     backStack = backStack.map { r ->
@@ -283,9 +288,8 @@ fun likePost(s: SessionResponse, post: PostView) = scope.launch {
                     )
                 )
             }.body()
-            followingPosts = followingPosts.withUpdatedLike(post.uri, newCount, res.uri)
-            discoverPosts = discoverPosts.withUpdatedLike(post.uri, newCount, res.uri)
-            profilePosts = profilePosts.withUpdatedLike(post.uri, newCount, res.uri)
+            posts = posts.withUpdatedFeedLike(post.uri, newCount, res.uri)
+            profilePosts = profilePosts.withUpdatedFeedLike(post.uri, newCount, res.uri)
             threadParents = threadParents.withUpdatedLike(post.uri, newCount, res.uri)
             threadReplies = threadReplies.withUpdatedLike(post.uri, newCount, res.uri)
             backStack = backStack.map { r ->
@@ -296,5 +300,6 @@ fun likePost(s: SessionResponse, post: PostView) = scope.launch {
         }
     } catch (_: Exception) {}
 }
+
 
 
