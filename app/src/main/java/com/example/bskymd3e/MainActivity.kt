@@ -376,34 +376,48 @@ fun BskyApp() {
                         )
                     }
                         }
-                        if (composing) {
-                    ComposeDialog(
-                        text = draft,
-                        onTextChange = { draft = it },
-                        onDismiss = { composing = false },
-                        onPost = {
-                            val textToSend = draft.trim()
-                            if (textToSend.isNotEmpty()) {
-                                composing = false
-                                draft = ""
-                                scope.launch {
-                                    client.post(base + "com.atproto.repo.createRecord") {
-                                        header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}")
-                                        contentType(ContentType.Application.Json)
-                                        setBody(
-                                            CreateRecordRequest(
-                                                active.did,
-                                                "app.bsky.feed.post",
-                                                NewPostRecord(text = textToSend, createdAt = Instant.now().toString())
+                                        if (composing) {
+                    var draft by remember { mutableStateOf("") }
+                    AlertDialog(
+                        onDismissRequest = { composing = false },
+                        title = { Text("New Post") },
+                        text = {
+                            OutlinedTextField(
+                                value = draft,
+                                onValueChange = { if (it.length <= 300) draft = it },
+                                placeholder = { Text("What's on your mind?") },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp)
+                            )
+                        },
+                        confirmButton = {
+                            Button(
+                                enabled = draft.trim().isNotEmpty(),
+                                onClick = {
+                                    val textToSend = draft.trim()
+                                    composing = false
+                                    scope.launch {
+                                        client.post(base + "com.atproto.repo.createRecord") {
+                                            header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}")
+                                            contentType(ContentType.Application.Json)
+                                            setBody(
+                                                CreateRecordRequest(
+                                                    active.did,
+                                                    "app.bsky.feed.post",
+                                                    NewPostRecord(text = textToSend, createdAt = Instant.now().toString())
+                                                )
                                             )
-                                        )
+                                        }
+                                        loadFeed(active)
                                     }
-                                    loadFeed(active)
                                 }
-                            }
+                            ) { Text("Post") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { composing = false }) { Text("Cancel") }
                         }
                     )
                 }
+
             }
         }
     }
