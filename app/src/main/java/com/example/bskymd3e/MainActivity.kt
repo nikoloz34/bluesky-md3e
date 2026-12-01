@@ -51,8 +51,8 @@ private fun applyLikeAll(
     profilePosts: List<FeedViewPost>,
     threadParents: List<PostView>,
     threadReplies: List<PostView>,
-    backStack: List<Route>,
-    onResult: (List<FeedViewPost>, List<FeedViewPost>, List<PostView>, List<PostView>, List<Route>) -> Unit
+    activeThreadRoot: PostView?,
+    onResult: (List<FeedViewPost>, List<FeedViewPost>, List<PostView>, List<PostView>, PostView?) -> Unit
 ) {
     val updPost: (PostView) -> PostView = { p ->
         if (p.uri != targetUri) p
@@ -63,9 +63,10 @@ private fun applyLikeAll(
         profilePosts.map { it.copy(post = updPost(it.post)) },
         threadParents.map { updPost(it) },
         threadReplies.map { updPost(it) },
-        backStack.map { r -> if (r is Route.Thread) Route.Thread(updPost(r.post)) else r }
+        activeThreadRoot?.let { updPost(it) }
     )
 }
+
 
 
 class MainActivity : ComponentActivity() {
@@ -141,6 +142,8 @@ fun BskyApp() {
     var profileCursor by remember { mutableStateOf<String?>(null) }
     var threadParents by remember { mutableStateOf<List<PostView>>(emptyList()) }
     var threadReplies by remember { mutableStateOf<List<PostView>>(emptyList()) }
+    var activeThreadRoot by remember { mutableStateOf<PostView?>(null) }
+
 
     fun push(route: Route) { goingBack = false; backProgress = 0f; backStack = backStack + route }
     fun pop() {
@@ -189,6 +192,8 @@ fun BskyApp() {
         threadListState = LazyListState()
         threadParents = emptyList()
         threadReplies = emptyList()
+            activeThreadRoot = post
+                 
         push(Route.Thread(post))
              }
         try {
@@ -376,47 +381,55 @@ fun BskyApp() {
                         )
                     }
                         }
-                                        if (composing) {
+                                                        if (composing) {
                     var draft by remember { mutableStateOf("") }
-                    AlertDialog(
-                        onDismissRequest = { composing = false },
-                        title = { Text("New Post") },
-                        text = {
+                    ModalBottomSheet(onDismissRequest = { composing = false }) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(onClick = { composing = false }) { Text("Cancel") }
+                                Text("${300 - draft.length}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Button(
+                                    enabled = draft.trim().isNotEmpty(),
+                                    onClick = {
+                                        val textToSend = draft.trim()
+                                        composing = false
+                                        scope.launch {
+                                            client.post(base + "com.atproto.repo.createRecord") {
+                                                header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}")
+                                                contentType(ContentType.Application.Json)
+                                                setBody(
+                                                    CreateRecordRequest(
+                                                        active.did,
+                                                        "app.bsky.feed.post",
+                                                        NewPostRecord(text = textToSend, createdAt = Instant.now().toString())
+                                                    )
+                                                )
+                                            }
+                                            loadFeed(active)
+                                        }
+                                    }
+                                ) { Text("Post") }
+                            }
                             OutlinedTextField(
                                 value = draft,
                                 onValueChange = { if (it.length <= 300) draft = it },
                                 placeholder = { Text("What's on your mind?") },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp)
                             )
-                        },
-                        confirmButton = {
-                            Button(
-                                enabled = draft.trim().isNotEmpty(),
-                                onClick = {
-                                    val textToSend = draft.trim()
-                                    composing = false
-                                    scope.launch {
-                                        client.post(base + "com.atproto.repo.createRecord") {
-                                            header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}")
-                                            contentType(ContentType.Application.Json)
-                                            setBody(
-                                                CreateRecordRequest(
-                                                    active.did,
-                                                    "app.bsky.feed.post",
-                                                    NewPostRecord(text = textToSend, createdAt = Instant.now().toString())
-                                                )
-                                            )
-                                        }
-                                        loadFeed(active)
-                                    }
-                                }
-                            ) { Text("Post") }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { composing = false }) { Text("Cancel") }
                         }
-                    )
+                    }
                 }
+
 
             }
         }
