@@ -203,20 +203,14 @@ fun BskyApp() {
         } catch (_: Exception) {}
     }
 
-        fun likePost(s: SessionResponse, post: PostView) = scope.launch {
+            fun likePost(s: SessionResponse, post: PostView) = scope.launch {
         val existingLikeUri = post.viewer?.like
         val isUnliking = existingLikeUri != null
         val newCount = (post.likeCount + if (isUnliking) -1 else 1).coerceAtLeast(0)
         val optimisticUri = if (isUnliking) null else "pending"
 
-        posts = posts.withUpdatedFeedLike(post.uri, newCount, optimisticUri)
-        profilePosts = profilePosts.withUpdatedFeedLike(post.uri, newCount, optimisticUri)
-        threadParents = threadParents.withUpdatedLike(post.uri, newCount, optimisticUri)
-        threadReplies = threadReplies.withUpdatedLike(post.uri, newCount, optimisticUri)
-        backStack = backStack.map { r ->
-            if (r is Route.Thread && r.post.uri == post.uri) {
-                Route.Thread(r.post.copy(likeCount = newCount, viewer = (r.post.viewer ?: ViewerState()).copy(like = optimisticUri)))
-            } else r
+        applyLikeAll(post.uri, newCount, optimisticUri, posts, profilePosts, threadParents, threadReplies, backStack) { p, pp, tp, tr, bs ->
+            posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; backStack = bs
         }
 
         try {
@@ -239,18 +233,13 @@ fun BskyApp() {
                         )
                     )
                 }.body()
-                posts = posts.withUpdatedFeedLike(post.uri, newCount, res.uri)
-                profilePosts = profilePosts.withUpdatedFeedLike(post.uri, newCount, res.uri)
-                threadParents = threadParents.withUpdatedLike(post.uri, newCount, res.uri)
-                threadReplies = threadReplies.withUpdatedLike(post.uri, newCount, res.uri)
-                backStack = backStack.map { r ->
-                    if (r is Route.Thread && r.post.uri == post.uri) {
-                        Route.Thread(r.post.copy(likeCount = newCount, viewer = (r.post.viewer ?: ViewerState()).copy(like = res.uri)))
-                    } else r
+                applyLikeAll(post.uri, newCount, res.uri, posts, profilePosts, threadParents, threadReplies, backStack) { p, pp, tp, tr, bs ->
+                    posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; backStack = bs
                 }
             }
         } catch (_: Exception) {}
     }
+
 
 
     LaunchedEffect(session) { session?.let { loadFeed(it, tab, true) } }
@@ -316,33 +305,37 @@ fun BskyApp() {
                     label = "route"
                 ) { r ->
                     when (r) {
-                        is Route.Feed -> FeedScreen(
-                            posts = posts,
+                                                is Route.Feed -> FeedScreen(
                             tab = tab,
-                            onTabChange = { tab = it },
+                            posts = posts,
                             loading = loading,
-                            error = error,
+                            hasMore = cursor != null,
+
                             listState = feedListState,
+                            onTabChange = { tab = it },
+                            onLogout = { session = null },
+                            onLoadMore = { loadFeed(active, true) },
                             onRefresh = { loadFeed(active) },
-                            onLikeClick = { likePost(active, it) },
-                            onPostClick = { openThread(active, it) },
+                            onCompose = { composing = true },
                             onAuthorClick = { openProfile(active, it) },
+                            onPostClick = { openThread(active, it) },
                             onImageClick = { push(Route.Image(it)) },
-                            onComposeClick = { composing = true },
-                            onLogout = { session = null }
+                            onLikeClick = { likePost(active, it) }
                         )
                         is Route.Profile -> ProfileScreen(
-                            author = r.author,
-                            profile = profileData,
+                            prof = profileData ?: r.author,
                             posts = profilePosts,
-                            loading = profileLoading,
+                            loading = loading,
+                            hasMore = profileCursor != null,
+
                             listState = profileListState,
                             onBack = { pop() },
-                            onLikeClick = { likePost(active, it) },
+                            onLoadMore = { openProfile(active, r.author, true) },
                             onPostClick = { openThread(active, it) },
-                            onAuthorClick = { openProfile(active, it) },
-                            onImageClick = { push(Route.Image(it)) }
+                            onImageClick = { push(Route.Image(it)) },
+                            onLikeClick = { likePost(active, it) }
                         )
+
                         is Route.Thread -> ThreadScreen(
                             listState = threadListState,
                             rootPost = r.post,
@@ -382,9 +375,36 @@ fun BskyApp() {
                             onClose = { pop() }
                         )
                     }
+                        }
+                        if (composing) {
+                    ComposeDialog(
+                        text = draft,
+                        onTextChange = { draft = it },
+                        onDismiss = { composing = false },
+                        onPost = {
+                            val textToSend = draft.trim()
+                            if (textToSend.isNotEmpty()) {
+                                composing = false
+                                draft = ""
+                                scope.launch {
+                                    client.post(base + "com.atproto.repo.createRecord") {
+                                        header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}")
+                                        contentType(ContentType.Application.Json)
+                                        setBody(
+                                            CreateRecordRequest(
+                                                active.did,
+                                                "app.bsky.feed.post",
+                                                NewPostRecord(text = textToSend, createdAt = Instant.now().toString())
+                                            )
+                                        )
+                                    }
+                                    loadFeed(active)
+                                }
+                            }
+                        }
+                    )
                 }
             }
         }
     }
-}
 
