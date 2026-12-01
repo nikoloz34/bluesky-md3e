@@ -253,10 +253,9 @@ fun likePost(s: SessionResponse, post: PostView) = scope.launch {
     val isUnliking = existingLikeUri != null
     val newCount = (post.likeCount + if (isUnliking) -1 else 1).coerceAtLeast(0)
 
-    fun applyLikeState(p: PostView, likeUri: String?): PostView {
-        if (p.uri != post.uri) return p
-        val updatedViewer = (p.viewer ?: ViewerState()).copy(like = likeUri)
-        return p.copy(likeCount = newCount, viewer = updatedViewer)
+    val applyLikeState: (PostView, String?) -> PostView = { p, likeUri ->
+        if (p.uri != post.uri) p
+        else p.copy(likeCount = newCount, viewer = (p.viewer ?: ViewerState()).copy(like = likeUri))
     }
 
     val optimisticLikeUri = if (isUnliking) null else "pending"
@@ -300,3 +299,4 @@ fun likePost(s: SessionResponse, post: PostView) = scope.launch {
         }
     } catch (_: Exception) {}
 }
+
