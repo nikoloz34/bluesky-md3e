@@ -252,108 +252,61 @@ fun BskyApp() {
                     else (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it / 4 } + fadeOut())
                 },
                 label = "route_anim"
-            ) { route ->
-                when (route) {
-                    is Route.Feed -> FeedScreen(
-                        listState = feedListState,
-                        tab = tab, posts = posts, loading = loading, hasMore = cursor != null,
-                        onTabChange = { tab = it; loadFeed(active, it, true) },
-                        onLogout = { prefs.edit().clear().apply(); session = null },
-                        onLoadMore = { loadFeed(active, tab, false) },
-                        onRefresh = { loadFeed(active, tab, true) },
-                        onCompose = { composing = true },
-                        onAuthorClick = { openProfile(active, it) },
-                        onPostClick = { openThread(active, it) },
-                        onImageClick = { push(Route.Image(it)) },
-                        onLikeClick = { likePost(active, it) }
-                    )
-                    is Route.Profile -> ProfileScreen(
-                        listState = profileListState,
-                        prof = profileData ?: route.author, posts = profilePosts, loading = loading, hasMore = profileCursor != null,
-                        onLoadMore = { openProfile(active, route.author, false) },
-                        onBack = { pop() },
-                        onPostClick = { openThread(active, it) },
-                        onImageClick = { push(Route.Image(it)) },
-                        onLikeClick = { likePost(active, it) }
-                    )
-                                                is Route.Thread -> ThreadScreen(
-                    listState = threadListState,
-                    rootPost = route.post,
-                    parents = threadParents,
-                    replies = threadReplies,
-                    onBack = { pop() },
-                    onLikeClick = { likePost(active, it) },
-                    onPostClick = { openThread(active, it) },
-                    onAuthorClick = { openProfile(active, it) },
-                    onImageClick = { push(Route.Image(it)) },
-                    onSendReply = { text ->
-                        scope.launch {
-                            val rootPost = threadParents.firstOrNull() ?: route.post
-                            val rootRef = StrongRef(rootPost.uri, rootPost.cid)
-                            val parentRef = StrongRef(route.post.uri, route.post.cid)
-                            client.post(base + "com.atproto.repo.createRecord") {
-                                header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}")
-                                contentType(ContentType.Application.Json)
-                                setBody(
-                                    CreateRecordRequest(
-                                        active.did,
-                                        "app.bsky.feed.post",
-                                        NewPostRecord(
-                                            text = text,
-                                            createdAt = Instant.now().toString(),
-                                            reply = ReplyRef(rootRef, parentRef)
-                                        )
-                                    )
-                                )
-                            }
-                            openThread(active, route.post, false)
-                        }
-                    }
-                )
-                is Route.Image -> FullScreenImageViewer(
-                    imageUrl = route.url,
-                    onClose = { pop() }
-                )
-            }
+fun likePost(s: SessionResponse, post: PostView) = scope.launch {
+    val existingLikeUri = post.viewer?.like
+    val isUnliking = existingLikeUri != null
+    val newCount = ((post.likeCount ?: 0) + if (isUnliking) -1 else 1).coerceAtLeast(0)
 
-
-
-            if (composing) {
-                ModalBottomSheet(onDismissRequest = { composing = false }) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp).navigationBarsPadding()) {
-                        OutlinedTextField(draft, { if (it.length <= 300) draft = it }, placeholder = { Text("What's up?") }, modifier = Modifier.fillMaxWidth().height(130.dp))
-                        Spacer(Modifier.height(12.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("${300 - draft.length}")
-                            Button(onClick = {
-                                scope.launch {
-                                    client.post(base + "com.atproto.repo.createRecord") {
-                                        header(HttpHeaders.Authorization, "Bearer ${active.accessJwt}"); contentType(ContentType.Application.Json)
-                                        setBody(CreateRecordRequest(active.did, "app.bsky.feed.post", NewPostRecord(text = draft, createdAt = Instant.now().toString())))
-                                    }
-                                    draft = ""; composing = false; loadFeed(active, tab, true)
-                                }
-                            }, enabled = draft.isNotBlank()) { Text("Post") }
-                        }
-                    }
-                }
-            }
-
-            crashReport?.let { log ->
-                AlertDialog(
-                    onDismissRequest = { crashReport = null },
-                    title = { Text("Previous Crash Log Saved") },
-                    text = {
-                        Column(Modifier.heightIn(max = 300.dp)) {
-                            Text("Saved to Downloads/bsky_crash_log.txt:", style = MaterialTheme.typography.labelMedium)
-                            Spacer(Modifier.height(6.dp))
-                            OutlinedTextField(value = log, onValueChange = {}, readOnly = true, textStyle = MaterialTheme.typography.bodySmall)
-                        }
-                    },
-                    confirmButton = { TextButton(onClick = { crashReport = null }) { Text("Close") } }
-                )
-            }
-        }
-        }
+    fun applyLikeState(p: PostView, likeUri: String?): PostView {
+        if (p.uri != post.uri) return p
+        val updatedViewer = (p.viewer ?: ViewerState()).copy(like = likeUri)
+        return p.copy(likeCount = newCount, viewer = updatedViewer)
     }
+
+    val optimisticLikeUri = if (isUnliking) null else "pending"
+    followingPosts = followingPosts.map { applyLikeState(it, optimisticLikeUri) }
+    discoverPosts = discoverPosts.map { applyLikeState(it, optimisticLikeUri) }
+    profilePosts = profilePosts.map { applyLikeState(it, optimisticLikeUri) }
+    threadParents = threadParents.map { applyLikeState(it, optimisticLikeUri) }
+    threadReplies = threadReplies.map { applyLikeState(it, optimisticLikeUri) }
+    backStack = backStack.map { r ->
+        if (r is Route.Thread && r.post.uri == post.uri) Route.Thread(applyLikeState(r.post, optimisticLikeUri)) else r
+    }
+
+    try {
+        if (isUnliking) {
+            val rkey = existingLikeUri!!.substringAfterLast("/")
+            client.post(base + "com.atproto.repo.deleteRecord") {
+                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                contentType(ContentType.Application.Json)
+                setBody(
+                    DeleteRecordRequest(
+                        repo = s.did,
+                        collection = "app.bsky.feed.like",
+                        rkey = rkey
+                    )
+                )
+            }
+        } else {
+            val res: CreateRecordResponse = client.post(base + "com.atproto.repo.createRecord") {
+                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                contentType(ContentType.Application.Json)
+                setBody(
+                    CreateRecordRequest(
+                        s.did,
+                        "app.bsky.feed.like",
+                        LikeRecord(subject = StrongRef(post.uri, post.cid), createdAt = Instant.now().toString())
+                    )
+                )
+            }.body()
+            followingPosts = followingPosts.map { applyLikeState(it, res.uri) }
+            discoverPosts = discoverPosts.map { applyLikeState(it, res.uri) }
+            profilePosts = profilePosts.map { applyLikeState(it, res.uri) }
+            threadParents = threadParents.map { applyLikeState(it, res.uri) }
+            threadReplies = threadReplies.map { applyLikeState(it, res.uri) }
+            backStack = backStack.map { r ->
+                if (r is Route.Thread && r.post.uri == post.uri) Route.Thread(applyLikeState(r.post, res.uri)) else r
+            }
+        }
+    } catch (_: Exception) {}
 }
