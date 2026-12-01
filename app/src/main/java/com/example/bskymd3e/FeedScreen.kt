@@ -273,7 +273,8 @@ val context = LocalContext.current
                     Icon(Icons.AutoMirrored.Rounded.Chat, null, Modifier.size(18.dp))
                     Text(" ${post.replyCount}", style = MaterialTheme.typography.labelMedium)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onLikeClick() }) {
+
                     Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp))
                     Text(" ${post.repostCount}", style = MaterialTheme.typography.labelMedium)
                 }
