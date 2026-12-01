@@ -43,6 +43,11 @@ sealed interface Route {
     data class Thread(val post: PostView) : Route
     data class Image(val url: String) : Route
 }
+private fun List<PostView>.withUpdatedLike(targetUri: String, newCount: Int, likeUri: String?): List<PostView> =
+    map { p ->
+        if (p.uri != targetUri) p
+        else p.copy(likeCount = newCount, viewer = (p.viewer ?: ViewerState()).copy(like = likeUri))
+    }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -241,31 +246,21 @@ fun BskyApp() {
 
         Box(Modifier.fillMaxSize()) {
             val scaleMod = if (backProgress > 0f) Modifier.fillMaxSize().graphicsLayer {
-                val s = 1f - (backProgress * 0.12f); scaleX = s; scaleY = s; translationX = backProgress * 60f
-            }.clip(RoundedCornerShape((backProgress * 32).dp)) else Modifier.fillMaxSize()
-
-                        AnimatedContent(
-                targetState = currentRoute,
-                modifier = scaleMod,
-                transitionSpec = {
 fun likePost(s: SessionResponse, post: PostView) = scope.launch {
     val existingLikeUri = post.viewer?.like
     val isUnliking = existingLikeUri != null
     val newCount = (post.likeCount + if (isUnliking) -1 else 1).coerceAtLeast(0)
+    val optimisticUri = if (isUnliking) null else "pending"
 
-    val applyLikeState: (PostView, String?) -> PostView = { p, likeUri ->
-        if (p.uri != post.uri) p
-        else p.copy(likeCount = newCount, viewer = (p.viewer ?: ViewerState()).copy(like = likeUri))
-    }
-
-    val optimisticLikeUri = if (isUnliking) null else "pending"
-    followingPosts = followingPosts.map { applyLikeState(it, optimisticLikeUri) }
-    discoverPosts = discoverPosts.map { applyLikeState(it, optimisticLikeUri) }
-    profilePosts = profilePosts.map { applyLikeState(it, optimisticLikeUri) }
-    threadParents = threadParents.map { applyLikeState(it, optimisticLikeUri) }
-    threadReplies = threadReplies.map { applyLikeState(it, optimisticLikeUri) }
+    followingPosts = followingPosts.withUpdatedLike(post.uri, newCount, optimisticUri)
+    discoverPosts = discoverPosts.withUpdatedLike(post.uri, newCount, optimisticUri)
+    profilePosts = profilePosts.withUpdatedLike(post.uri, newCount, optimisticUri)
+    threadParents = threadParents.withUpdatedLike(post.uri, newCount, optimisticUri)
+    threadReplies = threadReplies.withUpdatedLike(post.uri, newCount, optimisticUri)
     backStack = backStack.map { r ->
-        if (r is Route.Thread && r.post.uri == post.uri) Route.Thread(applyLikeState(r.post, optimisticLikeUri)) else r
+        if (r is Route.Thread && r.post.uri == post.uri) {
+            Route.Thread(r.post.copy(likeCount = newCount, viewer = (r.post.viewer ?: ViewerState()).copy(like = optimisticUri)))
+        } else r
     }
 
     try {
@@ -288,15 +283,18 @@ fun likePost(s: SessionResponse, post: PostView) = scope.launch {
                     )
                 )
             }.body()
-            followingPosts = followingPosts.map { applyLikeState(it, res.uri) }
-            discoverPosts = discoverPosts.map { applyLikeState(it, res.uri) }
-            profilePosts = profilePosts.map { applyLikeState(it, res.uri) }
-            threadParents = threadParents.map { applyLikeState(it, res.uri) }
-            threadReplies = threadReplies.map { applyLikeState(it, res.uri) }
+            followingPosts = followingPosts.withUpdatedLike(post.uri, newCount, res.uri)
+            discoverPosts = discoverPosts.withUpdatedLike(post.uri, newCount, res.uri)
+            profilePosts = profilePosts.withUpdatedLike(post.uri, newCount, res.uri)
+            threadParents = threadParents.withUpdatedLike(post.uri, newCount, res.uri)
+            threadReplies = threadReplies.withUpdatedLike(post.uri, newCount, res.uri)
             backStack = backStack.map { r ->
-                if (r is Route.Thread && r.post.uri == post.uri) Route.Thread(applyLikeState(r.post, res.uri)) else r
+                if (r is Route.Thread && r.post.uri == post.uri) {
+                    Route.Thread(r.post.copy(likeCount = newCount, viewer = (r.post.viewer ?: ViewerState()).copy(like = res.uri)))
+                } else r
             }
         }
     } catch (_: Exception) {}
 }
+
 
