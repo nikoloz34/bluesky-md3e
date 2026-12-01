@@ -43,17 +43,30 @@ sealed interface Route {
     data class Thread(val post: PostView) : Route
     data class Image(val url: String) : Route
 }
-private fun List<PostView>.withUpdatedLike(targetUri: String, newCount: Int, likeUri: String?): List<PostView> =
-    map { p ->
+private fun applyLikeAll(
+    targetUri: String,
+    newCount: Int,
+    likeUri: String?,
+    posts: List<FeedViewPost>,
+    profilePosts: List<FeedViewPost>,
+    threadParents: List<PostView>,
+    threadReplies: List<PostView>,
+    backStack: List<Route>,
+    onResult: (List<FeedViewPost>, List<FeedViewPost>, List<PostView>, List<PostView>, List<Route>) -> Unit
+) {
+    val updPost: (PostView) -> PostView = { p ->
         if (p.uri != targetUri) p
         else p.copy(likeCount = newCount, viewer = (p.viewer ?: ViewerState()).copy(like = likeUri))
     }
+    onResult(
+        posts.map { it.copy(post = updPost(it.post)) },
+        profilePosts.map { it.copy(post = updPost(it.post)) },
+        threadParents.map { updPost(it) },
+        threadReplies.map { updPost(it) },
+        backStack.map { r -> if (r is Route.Thread) Route.Thread(updPost(r.post)) else r }
+    )
+}
 
-private fun List<FeedViewPost>.withUpdatedFeedLike(targetUri: String, newCount: Int, likeUri: String?): List<FeedViewPost> =
-    map { item ->
-        if (item.post.uri != targetUri) item
-        else item.copy(post = item.post.copy(likeCount = newCount, viewer = (item.post.viewer ?: ViewerState()).copy(like = likeUri)))
-    }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
