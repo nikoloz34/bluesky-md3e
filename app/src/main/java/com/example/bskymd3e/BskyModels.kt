@@ -51,3 +51,5 @@ import kotlinx.serialization.Serializable
 @Serializable data class ReplyRef(val root: StrongRef, val parent: StrongRef)
 @Serializable data class LikeRecord(val `$type`: String = "app.bsky.feed.like", val subject: StrongRef, val createdAt: String)
 @Serializable data class StrongRef(val uri: String, val cid: String)
+@Serializable data class CreateRecordResponse(val uri: String, val cid: String = "")
+@Serializable data class DeleteRecordRequest(val repo: String, val collection: String, val rkey: String)
