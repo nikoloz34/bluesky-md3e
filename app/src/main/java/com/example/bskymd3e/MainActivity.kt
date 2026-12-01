@@ -36,6 +36,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.time.Instant
+
+sealed interface Route {
+    data object Feed : Route
+    data class Profile(val author: AuthorProfile) : Route
+    data class Thread(val post: PostView) : Route
+    data class Image(val url: String) : Route
+}
 private fun List<PostView>.withUpdatedLike(targetUri: String, newCount: Int, likeUri: String?): List<PostView> =
     map { p ->
         if (p.uri != targetUri) p
@@ -47,13 +54,6 @@ private fun List<FeedViewPost>.withUpdatedFeedLike(targetUri: String, newCount: 
         if (item.post.uri != targetUri) item
         else item.copy(post = item.post.copy(likeCount = newCount, viewer = (item.post.viewer ?: ViewerState()).copy(like = likeUri)))
     }
-
-sealed interface Route {
-    data object Feed : Route
-    data class Profile(val author: AuthorProfile) : Route
-    data class Thread(val post: PostView) : Route
-    data class Image(val url: String) : Route
-}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -190,20 +190,55 @@ fun BskyApp() {
         } catch (_: Exception) {}
     }
 
-    fun likePost(s: SessionResponse, post: PostView) = scope.launch {
-        if (post.viewer?.like != null) return@launch
+        fun likePost(s: SessionResponse, post: PostView) = scope.launch {
+        val existingLikeUri = post.viewer?.like
+        val isUnliking = existingLikeUri != null
+        val newCount = (post.likeCount + if (isUnliking) -1 else 1).coerceAtLeast(0)
+        val optimisticUri = if (isUnliking) null else "pending"
+
+        posts = posts.withUpdatedFeedLike(post.uri, newCount, optimisticUri)
+        profilePosts = profilePosts.withUpdatedFeedLike(post.uri, newCount, optimisticUri)
+        threadParents = threadParents.withUpdatedLike(post.uri, newCount, optimisticUri)
+        threadReplies = threadReplies.withUpdatedLike(post.uri, newCount, optimisticUri)
+        backStack = backStack.map { r ->
+            if (r is Route.Thread && r.post.uri == post.uri) {
+                Route.Thread(r.post.copy(likeCount = newCount, viewer = (r.post.viewer ?: ViewerState()).copy(like = optimisticUri)))
+            } else r
+        }
+
         try {
-            client.post(base + "com.atproto.repo.createRecord") {
-                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); contentType(ContentType.Application.Json)
-                setBody(CreateRecordRequest(s.did, "app.bsky.feed.like", LikeRecord(subject = StrongRef(post.uri, post.cid), createdAt = Instant.now().toString())))
+            if (isUnliking) {
+                val rkey = existingLikeUri!!.substringAfterLast("/")
+                client.post(base + "com.atproto.repo.deleteRecord") {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                    contentType(ContentType.Application.Json)
+                    setBody(DeleteRecordRequest(repo = s.did, collection = "app.bsky.feed.like", rkey = rkey))
+                }
+            } else {
+                val res: CreateRecordResponse = client.post(base + "com.atproto.repo.createRecord") {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        CreateRecordRequest(
+                            s.did,
+                            "app.bsky.feed.like",
+                            LikeRecord(subject = StrongRef(post.uri, post.cid), createdAt = Instant.now().toString())
+                        )
+                    )
+                }.body()
+                posts = posts.withUpdatedFeedLike(post.uri, newCount, res.uri)
+                profilePosts = profilePosts.withUpdatedFeedLike(post.uri, newCount, res.uri)
+                threadParents = threadParents.withUpdatedLike(post.uri, newCount, res.uri)
+                threadReplies = threadReplies.withUpdatedLike(post.uri, newCount, res.uri)
+                backStack = backStack.map { r ->
+                    if (r is Route.Thread && r.post.uri == post.uri) {
+                        Route.Thread(r.post.copy(likeCount = newCount, viewer = (r.post.viewer ?: ViewerState()).copy(like = res.uri)))
+                    } else r
+                }
             }
-            val upd: (PostView) -> PostView = { if (it.uri == post.uri) it.copy(likeCount = it.likeCount + 1, viewer = ViewerState("liked")) else it }
-            posts = posts.map { it.copy(post = upd(it.post)) }
-            profilePosts = profilePosts.map { it.copy(post = upd(it.post)) }
-            threadReplies = threadReplies.map(upd)
-            threadParents = threadParents.map(upd)
         } catch (_: Exception) {}
     }
+
 
     LaunchedEffect(session) { session?.let { loadFeed(it, tab, true) } }
 
@@ -245,20 +280,39 @@ fun BskyApp() {
         PredictiveBackHandler(enabled = backStack.size > 1 || composing) { progressFlow ->
             try {
                 progressFlow.collect { event -> backProgress = event.progress }
+                pop()
+                backProgress = 0f
+            } catch (_: CancellationException) { backProgress = 0f }
+        }
+
+        Box(Modifier.fillMaxSize()) {
+            val scaleMod = if (backProgress > 0f) Modifier.fillMaxSize().graphicsLayer {
+                val s = 1f - (backProgress * 0.12f); scaleX = s; scaleY = s; translationX = backProgress * 60f
+            }.clip(RoundedCornerShape((backProgress * 32).dp)) else Modifier.fillMaxSize()
+
+                        AnimatedContent(
+                targetState = currentRoute,
+                modifier = scaleMod,
+                transitionSpec = {
 fun likePost(s: SessionResponse, post: PostView) = scope.launch {
     val existingLikeUri = post.viewer?.like
     val isUnliking = existingLikeUri != null
     val newCount = (post.likeCount + if (isUnliking) -1 else 1).coerceAtLeast(0)
-    val optimisticUri = if (isUnliking) null else "pending"
 
-    posts = posts.withUpdatedFeedLike(post.uri, newCount, optimisticUri)
-    profilePosts = profilePosts.withUpdatedFeedLike(post.uri, newCount, optimisticUri)
-    threadParents = threadParents.withUpdatedLike(post.uri, newCount, optimisticUri)
-    threadReplies = threadReplies.withUpdatedLike(post.uri, newCount, optimisticUri)
+    fun applyLikeState(p: PostView, likeUri: String?): PostView {
+        if (p.uri != post.uri) return p
+        val updatedViewer = (p.viewer ?: ViewerState()).copy(like = likeUri)
+        return p.copy(likeCount = newCount, viewer = updatedViewer)
+    }
+
+    val optimisticLikeUri = if (isUnliking) null else "pending"
+    followingPosts = followingPosts.map { applyLikeState(it, optimisticLikeUri) }
+    discoverPosts = discoverPosts.map { applyLikeState(it, optimisticLikeUri) }
+    profilePosts = profilePosts.map { applyLikeState(it, optimisticLikeUri) }
+    threadParents = threadParents.map { applyLikeState(it, optimisticLikeUri) }
+    threadReplies = threadReplies.map { applyLikeState(it, optimisticLikeUri) }
     backStack = backStack.map { r ->
-        if (r is Route.Thread && r.post.uri == post.uri) {
-            Route.Thread(r.post.copy(likeCount = newCount, viewer = (r.post.viewer ?: ViewerState()).copy(like = optimisticUri)))
-        } else r
+        if (r is Route.Thread && r.post.uri == post.uri) Route.Thread(applyLikeState(r.post, optimisticLikeUri)) else r
     }
 
     try {
@@ -281,14 +335,13 @@ fun likePost(s: SessionResponse, post: PostView) = scope.launch {
                     )
                 )
             }.body()
-            posts = posts.withUpdatedFeedLike(post.uri, newCount, res.uri)
-            profilePosts = profilePosts.withUpdatedFeedLike(post.uri, newCount, res.uri)
-            threadParents = threadParents.withUpdatedLike(post.uri, newCount, res.uri)
-            threadReplies = threadReplies.withUpdatedLike(post.uri, newCount, res.uri)
+            followingPosts = followingPosts.map { applyLikeState(it, res.uri) }
+            discoverPosts = discoverPosts.map { applyLikeState(it, res.uri) }
+            profilePosts = profilePosts.map { applyLikeState(it, res.uri) }
+            threadParents = threadParents.map { applyLikeState(it, res.uri) }
+            threadReplies = threadReplies.map { applyLikeState(it, res.uri) }
             backStack = backStack.map { r ->
-                if (r is Route.Thread && r.post.uri == post.uri) {
-                    Route.Thread(r.post.copy(likeCount = newCount, viewer = (r.post.viewer ?: ViewerState()).copy(like = res.uri)))
-                } else r
+                if (r is Route.Thread && r.post.uri == post.uri) Route.Thread(applyLikeState(r.post, res.uri)) else r
             }
         }
     } catch (_: Exception) {}
