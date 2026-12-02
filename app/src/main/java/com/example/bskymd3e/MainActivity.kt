@@ -528,6 +528,10 @@ AnimatedContent(
                             onImageClick = { push(Route.Image(it)) },
                             onLikeClick = { likePost(active, it) },
                             onQuoteClick = { openThread(active, it) }
+                            myDid = active.did,
+onFollowToggle = { toggleFollow(active, it) },
+onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) }
+
                         )
                         is Route.Profile -> ProfileScreen(
                             prof = profileData ?: r.author,
@@ -542,6 +546,10 @@ AnimatedContent(
                             onImageClick = { push(Route.Image(it)) },
                             onLikeClick = { likePost(active, it) },
                             onQuoteClick = { openThread(active, it) },
+                                 myDid = active.did,
+                        onFollowToggle = { toggleFollow(active, it) },
+                        onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) }
+
                         )
 
                         is Route.Thread -> ThreadScreen(
@@ -552,9 +560,13 @@ AnimatedContent(
                             replies = threadReplies,
                             onBack = { pop() },
                             onLikeClick = { likePost(active, it) },
+                            
+
                             onPostClick = { openThread(active, it) },
                             onAuthorClick = { openProfile(active, it) },
                             onImageClick = { push(Route.Image(it)) },
+                            myDid = active.did,
+                        onFollowToggle = { toggleFollow(active, it) }
                             onQuoteClick = { openThread(active, it) },
                             onSendReply = { text ->
                                 scope.launch {
@@ -584,7 +596,25 @@ AnimatedContent(
                             imageUrl = r.url,
                             onClose = { pop() }
                         )
-                    }
+                    }                    is Route.Follows -> FollowsScreen(
+                        actor = r.actor,
+                        initialTab = r.initialTab,
+                        followers = followersList,
+                        following = followingList,
+                        loading = loading,
+                        hasMoreFollowers = followersCursor != null,
+                        hasMoreFollowing = followingCursor != null,
+                        myDid = active.did,
+                        onBack = { pop() },
+                        onSelectTab = { tabIdx ->
+                            if (tabIdx == 0 && followersList.isEmpty()) loadFollowsTab(active, r.actor.did, 0, true)
+                            if (tabIdx == 1 && followingList.isEmpty()) loadFollowsTab(active, r.actor.did, 1, true)
+                        },
+                        onLoadMore = { tabIdx -> loadFollowsTab(active, r.actor.did, tabIdx, false) },
+                        onAuthorClick = { openProfile(active, it) },
+                        onFollowToggle = { toggleFollow(active, it) }
+                    )
+
                         }
                                                         if (composing) {
                     var draft by remember { mutableStateOf("") }
