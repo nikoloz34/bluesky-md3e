@@ -61,7 +61,7 @@ import kotlinx.serialization.Serializable
     val avatar: String? = null,
     val description: String? = null,
     val followersCount: Int = 0,
-    val followsCount: Int = 0
+    val followsCount: Int = 0,
     val viewer: ProfileViewerState? = null
 )
 
