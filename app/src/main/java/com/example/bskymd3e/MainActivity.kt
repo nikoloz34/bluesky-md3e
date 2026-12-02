@@ -311,17 +311,23 @@ fun BskyApp() {
     } else {
         val active = session!!
         val currentRoute = backStack.last()
-            LaunchedEffect(currentRoute) {
-            if (currentRoute is Route.Thread) openThread(active, currentRoute.post, false)
-        }
+                        LaunchedEffect(currentRoute) {
+                if (goingBack) {
+                    kotlinx.coroutines.delay(320)
+                    backProgress = 0f
+                }
+                if (currentRoute is Route.Thread) openThread(active, currentRoute.post, false)
+            }
 
-        PredictiveBackHandler(enabled = backStack.size > 1 || composing) { progressFlow ->
-            try {
-                progressFlow.collect { event -> backProgress = event.progress }
-                pop()
-                backProgress = 0f
-            } catch (_: CancellationException) { backProgress = 0f }
-        }
+            PredictiveBackHandler(enabled = backStack.size > 1 || composing) { progressFlow ->
+                try {
+                    progressFlow.collect { event -> backProgress = event.progress }
+                    pop()
+                } catch (_: CancellationException) {
+327                    backProgress = 0f
+                }
+            }
+
 
         Box(Modifier.fillMaxSize()) {
             val prevRoute = if (backProgress > 0f && backStack.size > 1) backStack[backStack.size - 2] else null
