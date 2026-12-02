@@ -330,18 +330,6 @@ fun BskyApp() {
                 }
             }
 
-                if (currentRoute is Route.Thread) openThread(active, currentRoute.post, false)
-            }
-
-            PredictiveBackHandler(enabled = backStack.size > 1 || composing) { progressFlow ->
-                try {
-                    progressFlow.collect { event -> backProgress = event.progress }
-                    pop()
-                } catch (_: CancellationException) {
-                    backProgress = 0f
-                }
-            }
-
 
         Box(Modifier.fillMaxSize()) {
             val prevRoute = if (backProgress > 0f && backStack.size > 1) backStack[backStack.size - 2] else null
