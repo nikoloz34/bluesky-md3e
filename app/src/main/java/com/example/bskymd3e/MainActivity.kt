@@ -324,6 +324,55 @@ fun BskyApp() {
         }
 
         Box(Modifier.fillMaxSize()) {
+            val prevRoute = if (backProgress > 0f && backStack.size > 1) backStack[backStack.size - 2] else null
+                            if (prevRoute != null) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f + (backProgress * 0.45f) }) {
+                        when (prevRoute) {
+                            is Route.Feed -> FeedScreen(
+                                tab = tab,
+                                posts = posts,
+                                loading = loading,
+                                hasMore = cursor != null,
+                                listState = feedListState,
+                                onTabChange = {},
+                                onLogout = {},
+                                onLoadMore = {},
+                                onRefresh = {},
+                                onCompose = {},
+                                onAuthorClick = {},
+                                onPostClick = {},
+                                onImageClick = {},
+                                onLikeClick = {}
+                            )
+                            is Route.Profile -> ProfileScreen(
+                                prof = profileData ?: prevRoute.author,
+                                posts = profilePosts,
+                                loading = loading,
+                                hasMore = profileCursor != null,
+                                listState = profileListState,
+                                onBack = {},
+                                onLoadMore = {},
+                                onPostClick = {},
+                                onImageClick = {},
+                                onLikeClick = {}
+                            )
+                            is Route.Thread -> ThreadScreen(
+                                listState = threadListState,
+                                rootPost = prevRoute.post,
+                                parents = threadParents,
+                                replies = threadReplies,
+                                onBack = {},
+                                onLikeClick = {},
+                                onPostClick = {},
+                                onAuthorClick = {},
+                                onImageClick = {},
+                                onSendReply = {}
+                            )
+                            is Route.Image -> FullScreenImageViewer(imageUrl = prevRoute.url, onClose = {})
+                        }
+                    }
+                }
+
             val scaleMod = if (backProgress > 0f) Modifier.fillMaxSize().graphicsLayer {
                 val s = 1f - (backProgress * 0.12f); scaleX = s; scaleY = s; translationX = backProgress * 60f
             }.clip(RoundedCornerShape((backProgress * 32).dp)) else Modifier.fillMaxSize()
