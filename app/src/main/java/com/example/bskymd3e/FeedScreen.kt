@@ -273,13 +273,12 @@ val context = LocalContext.current
                     Icon(Icons.AutoMirrored.Rounded.Chat, null, Modifier.size(18.dp))
                     Text(" ${post.replyCount}", style = MaterialTheme.typography.labelMedium)
                 }
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK); onLikeClick() }) {
-
-
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Repeat, null, Modifier.size(18.dp))
                     Text(" ${post.repostCount}", style = MaterialTheme.typography.labelMedium)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onLikeClick() }) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLikeClick() }) {
+
                     val liked = post.viewer?.like != null
                     Icon(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, Modifier.size(18.dp), tint = if (liked) MaterialTheme.colorScheme.primary else LocalContentColor.current)
                     Text(" ${post.likeCount}", style = MaterialTheme.typography.labelMedium)
