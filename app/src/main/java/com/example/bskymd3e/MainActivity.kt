@@ -168,7 +168,7 @@ fun BskyApp() {
             session = null
             null
         }
-    
+        }
 
     fun loadFeed(s: SessionResponse, feedTab: Int = tab, reset: Boolean = true): kotlinx.coroutines.Job = scope.launch {
         if (loading) return@launch
