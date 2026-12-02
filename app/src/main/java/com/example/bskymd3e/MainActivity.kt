@@ -324,7 +324,7 @@ fun BskyApp() {
                     progressFlow.collect { event -> backProgress = event.progress }
                     pop()
                 } catch (_: CancellationException) {
-327                    backProgress = 0f
+                    backProgress = 0f
                 }
             }
 
