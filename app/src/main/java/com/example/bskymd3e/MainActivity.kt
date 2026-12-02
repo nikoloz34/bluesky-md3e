@@ -42,6 +42,7 @@ sealed interface Route {
     data class Profile(val author: AuthorProfile) : Route
     data class Thread(val post: PostView) : Route
     data class Image(val url: String) : Route
+    data class Follows(val actor: AuthorProfile, val initialTab: Int) : Route
 }
 private fun applyLikeAll(
     targetUri: String,
@@ -147,6 +148,10 @@ fun BskyApp() {
     var threadReplies by remember { mutableStateOf<List<PostView>>(emptyList()) }
     var activeThreadRoot by remember { mutableStateOf<PostView?>(null) }
     var wasGestureBack by remember { mutableStateOf(false) }
+    var followersList by remember { mutableStateOf<List<AuthorProfile>>(emptyList()) }
+    var followingList by remember { mutableStateOf<List<AuthorProfile>>(emptyList()) }
+    var followersCursor by remember { mutableStateOf<String?>(null) }
+    var followingCursor by remember { mutableStateOf<String?>(null) }
 
 
     fun push(route: Route) { goingBack = false; backProgress = 0f; backStack = backStack + route }
@@ -276,7 +281,93 @@ fun BskyApp() {
             }
         } catch (_: Exception) {}
     }
+    fun loadFollowsTab(s: SessionResponse, actorDid: String, tabIdx: Int, reset: Boolean = true) = scope.launch {
+        if (loading && !reset) return@launch
+        loading = true
+        try {
+            if (tabIdx == 0) {
+                val res: FollowersResponse = client.get(base + "app.bsky.graph.getFollowers") {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                    parameter("actor", actorDid)
+                    parameter("limit", 30)
+                    if (!reset && followersCursor != null) parameter("cursor", followersCursor)
+                }.body()
+                followersList = if (reset) res.followers else followersList + res.followers
+                followersCursor = res.cursor
+            } else {
+                val res: FollowsResponse = client.get(base + "app.bsky.graph.getFollows") {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                    parameter("actor", actorDid)
+                    parameter("limit", 30)
+                    if (!reset && followingCursor != null) parameter("cursor", followingCursor)
+                }.body()
+                followingList = if (reset) res.follows else followingList + res.follows
+                followingCursor = res.cursor
+            }
+        } catch (_: Exception) {
+        } finally {
+            loading = false
+        }
+    }
 
+    fun openFollows(s: SessionResponse, actor: AuthorProfile, initialTab: Int) {
+        followersList = emptyList()
+        followingList = emptyList()
+        followersCursor = null
+        followingCursor = null
+        push(Route.Follows(actor, initialTab))
+        loadFollowsTab(s, actor.did, 0, true)
+        loadFollowsTab(s, actor.did, 1, true)
+    }
+
+    fun toggleFollow(s: SessionResponse, target: AuthorProfile) = scope.launch {
+        val existingFollowUri = target.viewer?.following
+        val isUnfollowing = existingFollowUri != null
+        val optimisticUri = if (isUnfollowing) null else "pending"
+
+        fun updateAuthor(a: AuthorProfile): AuthorProfile {
+            if (a.did != target.did) return a
+            val delta = if (isUnfollowing) -1 else 1
+            return a.copy(
+                followersCount = (a.followersCount + delta).coerceAtLeast(0),
+                viewer = (a.viewer ?: ProfileViewerState()).copy(following = optimisticUri)
+            )
+        }
+
+        profileData = profileData?.let { updateAuthor(it) }
+        followersList = followersList.map { updateAuthor(it) }
+        followingList = followingList.map { updateAuthor(it) }
+        activeThreadRoot = activeThreadRoot?.let { if (it.author.did == target.did) it.copy(author = updateAuthor(it.author)) else it }
+        posts = posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = updateAuthor(it.post.author))) else it }
+
+        try {
+            val finalUri: String? = if (isUnfollowing) {
+                val rkey = existingFollowUri!!.substringAfterLast("/")
+                client.post(base + "com.atproto.repo.deleteRecord") {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                    contentType(ContentType.Application.Json)
+                    setBody(DeleteRecordRequest(s.did, "app.bsky.graph.follow", rkey))
+                }
+                null
+            } else {
+                val res: CreateRecordResponse = client.post(base + "com.atproto.repo.createRecord") {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                    contentType(ContentType.Application.Json)
+                    setBody(CreateRecordRequest(s.did, "app.bsky.graph.follow", FollowRecord(subject = target.did, createdAt = Instant.now().toString())))
+                }.body()
+                res.uri
+            }
+
+            fun applyFinal(a: AuthorProfile): AuthorProfile =
+                if (a.did != target.did) a else a.copy(viewer = (a.viewer ?: ProfileViewerState()).copy(following = finalUri))
+
+            profileData = profileData?.let { applyFinal(it) }
+            followersList = followersList.map { applyFinal(it) }
+            followingList = followingList.map { applyFinal(it) }
+            activeThreadRoot = activeThreadRoot?.let { if (it.author.did == target.did) it.copy(author = applyFinal(it.author)) else it }
+            posts = posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = applyFinal(it.post.author))) else it }
+        } catch (_: Exception) {}
+    }
 
 
     LaunchedEffect(session) { session?.let { loadFeed(it, tab, true) } }
@@ -377,6 +468,22 @@ fun BskyApp() {
                                 onSendReply = {}
                             )
                             is Route.Image -> FullScreenImageViewer(imageUrl = prevRoute.url, onClose = {})
+                                                    is Route.Follows -> FollowsScreen(
+                            actor = prevRoute.actor,
+                            initialTab = prevRoute.initialTab,
+                            followers = followersList,
+                            following = followingList,
+                            loading = false,
+                            hasMoreFollowers = false,
+                            hasMoreFollowing = false,
+                            myDid = active.did,
+                            onBack = {},
+                            onSelectTab = {},
+                            onLoadMore = {},
+                            onAuthorClick = {},
+                            onFollowToggle = {}
+                        )
+
                         }
                     }
                 }
