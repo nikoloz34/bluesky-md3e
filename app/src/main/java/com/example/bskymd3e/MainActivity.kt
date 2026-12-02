@@ -343,7 +343,8 @@ fun BskyApp() {
 
                         is Route.Thread -> ThreadScreen(
                             listState = threadListState,
-                            rootPost = r.post,
+                            rootPost = activeThreadRoot?.takeIf { it.uri == r.post.uri } ?: r.post,
+
                             parents = threadParents,
                             replies = threadReplies,
                             onBack = { pop() },
