@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -236,78 +237,7 @@ fun FullScreenImageViewer(imageUrl: String, onClose: () -> Unit) {
     }
 
 }
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun FollowsScreen(
-    actor: AuthorProfile,
-    initialTab: Int,
-    followers: List<AuthorProfile>,
-    following: List<AuthorProfile>,
-    loading: Boolean,
-    hasMoreFollowers: Boolean,
-    hasMoreFollowing: Boolean,
-    myDid: String,
-    onBack: () -> Unit,
-    onSelectTab: (Int) -> Unit,
-    onLoadMore: (Int) -> Unit,
-    onAuthorClick: (AuthorProfile) -> Unit,
-    onFollowToggle: (AuthorProfile) -> Unit
-) {
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val activeList = if (selectedTab == 0) followers else following
-    val hasMore = if (selectedTab == 0) hasMoreFollowers else hasMoreFollowing
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-                TopAppBar(
-                    scrollBehavior = scrollBehavior,
-                    windowInsets = WindowInsets.statusBars,
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    title = {
-                        Column {
-                            Text(actor.displayName?.ifBlank { actor.handle } ?: actor.handle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("@${actor.handle}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                )
-                PrimaryTabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0; onSelectTab(0) },
-                        text = { Text("Followers (${actor.followersCount})") }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1; onSelectTab(1) },
-                        text = { Text("Following (${actor.followsCount})") }
-                    )
-                }
-            }
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding() + 8.dp,
-                bottom = innerPadding.calculateBottomPadding() + 24.dp,
-                start = 12.dp,
-                end = 12.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            itemsIndexed(activeList, key = { _, u -> "${selectedTab}_${u.did}" }) { idx, user ->
-                if (idx >= activeList.size - 4 && hasMore && !loading) {
-                    LaunchedEffect(idx, selectedTab) { onLoadMore(selectedTab) }
-                }
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FollowsScreen(
