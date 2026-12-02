@@ -596,7 +596,7 @@ onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) }
                             imageUrl = r.url,
                             onClose = { pop() }
                         )
-                    }                    is Route.Follows -> FollowsScreen(
+                        is Route.Follows -> FollowsScreen(
                         actor = r.actor,
                         initialTab = r.initialTab,
                         followers = followersList,
