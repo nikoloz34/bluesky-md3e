@@ -105,7 +105,7 @@ fun ThreadScreen(
     onPostClick: (PostView) -> Unit,
     onImageClick: (String) -> Unit,
     onLikeClick: (PostView) -> Unit,
-    onSendReply: (String) -> Unit
+    onSendReply: (String) -> Unit,
     onQuoteClick: (PostView) -> Unit = {}
 ) {
     var replyText by remember { mutableStateOf("") }
