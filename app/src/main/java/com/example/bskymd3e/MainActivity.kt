@@ -448,6 +448,7 @@ AnimatedContent(
                             onPostClick = { openThread(active, it) },
                             onAuthorClick = { openProfile(active, it) },
                             onImageClick = { push(Route.Image(it)) },
+                            onQuoteClick = { openThread(active, it) },
                             onSendReply = { text ->
                                 scope.launch {
                                     val rootPost = threadParents.firstOrNull() ?: r.post
