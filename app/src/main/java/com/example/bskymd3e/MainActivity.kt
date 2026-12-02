@@ -146,6 +146,7 @@ fun BskyApp() {
     var threadParents by remember { mutableStateOf<List<PostView>>(emptyList()) }
     var threadReplies by remember { mutableStateOf<List<PostView>>(emptyList()) }
     var activeThreadRoot by remember { mutableStateOf<PostView?>(null) }
+    var wasGestureBack by remember { mutableStateOf(false) }
 
 
     fun push(route: Route) { goingBack = false; backProgress = 0f; backStack = backStack + route }
@@ -315,20 +316,28 @@ fun BskyApp() {
                 if (currentRoute is Route.Thread) openThread(active, currentRoute.post, false)
             }
 
+                        var wasGestureBack by remember { mutableStateOf(false) }
+
             PredictiveBackHandler(enabled = backStack.size > 1 || composing) { progressFlow ->
                 try {
-                    progressFlow.collect { event -> backProgress = event.progress }
+                    progressFlow.collect { event ->
+                        wasGestureBack = false
+                        backProgress = event.progress
+                    }
                     androidx.compose.animation.core.animate(
                         initialValue = backProgress,
                         targetValue = 1f,
-                        animationSpec = androidx.compose.animation.core.tween(160)
+                        animationSpec = androidx.compose.animation.core.tween(180)
                     ) { value, _ -> backProgress = value }
+                    wasGestureBack = true
                     pop()
                     backProgress = 0f
                 } catch (_: CancellationException) {
+                    wasGestureBack = false
                     backProgress = 0f
                 }
             }
+
 
 
         Box(Modifier.fillMaxSize()) {
@@ -382,22 +391,28 @@ fun BskyApp() {
                 }
 
             val scaleMod = if (backProgress > 0f) Modifier.fillMaxSize().graphicsLayer {
-                val s = 1f - (backProgress * 0.12f); scaleX = s; scaleY = s; translationX = backProgress * 60f
-            }.clip(RoundedCornerShape((backProgress * 32).dp)) else Modifier.fillMaxSize()
+                        var wasGestureBack by remember { mutableStateOf(false) }
 
-                        AnimatedContent(
-                targetState = currentRoute,
-                modifier = scaleMod,
-                transitionSpec = {
-                        if (goingBack) {
-                            slideInHorizontally { -it / 4 } + fadeIn() togetherWith slideOutHorizontally { it } + fadeOut()
-                        } else {
-                            slideInHorizontally { it } + fadeIn() togetherWith slideOutHorizontally { -it / 4 } + fadeOut()
-                        }
-                    },
-                    label = "route"
-                ) { r ->
-                    when (r) {
+            PredictiveBackHandler(enabled = backStack.size > 1 || composing) { progressFlow ->
+                try {
+                    progressFlow.collect { event ->
+                        wasGestureBack = false
+                        backProgress = event.progress
+                    }
+                    androidx.compose.animation.core.animate(
+                        initialValue = backProgress,
+                        targetValue = 1f,
+                        animationSpec = androidx.compose.animation.core.tween(180)
+                    ) { value, _ -> backProgress = value }
+                    wasGestureBack = true
+                    pop()
+                    backProgress = 0f
+                } catch (_: CancellationException) {
+                    wasGestureBack = false
+                    backProgress = 0f
+                }
+            }
+
                                                 is Route.Feed -> FeedScreen(
                             tab = tab,
                             posts = posts,
