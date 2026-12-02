@@ -29,8 +29,27 @@ import kotlinx.serialization.Serializable
     val playlist: String? = null,
     val thumbnail: String? = null,
     val external: ExternalEmbed? = null,
-    val media: PostEmbed? = null
+    val media: PostEmbed? = null,
+    val record: EmbeddedRecord? = null
 )
+
+@Serializable data class EmbeddedRecord(
+    val uri: String = "",
+    val cid: String = "",
+    val author: AuthorProfile? = null,
+    val value: PostRecord? = null,
+    val embeds: List<PostEmbed> = emptyList(),
+    val record: EmbeddedRecord? = null
+) {
+    fun actual(): EmbeddedRecord? = if (author != null && value != null) this else record?.actual()
+    fun toPostView(): PostView? {
+        val a = author ?: return null
+        val v = value ?: return null
+        if (uri.isBlank()) return null
+        return PostView(uri = uri, cid = cid, author = a, record = v, embed = embeds.firstOrNull())
+    }
+}
+
 
 @Serializable data class ExternalEmbed(val uri: String = "", val title: String = "", val thumb: String? = null)
 @Serializable data class EmbedImage(val thumb: String = "", val fullsize: String = "", val alt: String = "")
