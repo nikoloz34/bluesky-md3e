@@ -527,7 +527,7 @@ AnimatedContent(
                             onPostClick = { openThread(active, it) },
                             onImageClick = { push(Route.Image(it)) },
                             onLikeClick = { likePost(active, it) },
-                            onQuoteClick = { openThread(active, it) }
+                            onQuoteClick = { openThread(active, it) },
                             myDid = active.did,
 onFollowToggle = { toggleFollow(active, it) },
 onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) }
@@ -566,7 +566,7 @@ onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) }
                             onAuthorClick = { openProfile(active, it) },
                             onImageClick = { push(Route.Image(it)) },
                             myDid = active.did,
-                        onFollowToggle = { toggleFollow(active, it) }
+                        onFollowToggle = { toggleFollow(active, it) },
                             onQuoteClick = { openThread(active, it) },
                             onSendReply = { text ->
                                 scope.launch {
@@ -669,4 +669,4 @@ onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) }
             }
         }
     }
-
+}
