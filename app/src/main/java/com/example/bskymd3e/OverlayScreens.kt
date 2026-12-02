@@ -86,7 +86,7 @@ fun ProfileScreen(
                 }
                 itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
                     if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
-                    PostCard(item.post, onAuthorClick = {}, onPostClick = { onPostClick(item.post) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(item.post) }), onQuoteClick = onQuoteClick
+                    PostCard(item.post, onAuthorClick = {}, onPostClick = { onPostClick(item.post) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(item.post) }, onQuoteClick = onQuoteClick
                 }
             }
             StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
@@ -154,14 +154,14 @@ fun ThreadScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(parents, key = { "p_${it.uri}" }) { p ->
-                    PostCard(p, onAuthorClick = { onAuthorClick(p.author) }, onPostClick = { onPostClick(p) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(p) }), onQuoteClick = onQuoteClick)
+                    PostCard(p, onAuthorClick = { onAuthorClick(p.author) }, onPostClick = { onPostClick(p) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(p) }, onQuoteClick = onQuoteClick)
                 }
                 item {
-                    PostCard(rootPost, parentPost = null, onAuthorClick = { onAuthorClick(rootPost.author) }, onPostClick = {}, onImageClick = onImageClick, onLikeClick = { onLikeClick(rootPost) }), onQuoteClick = onQuoteClick 
+                    PostCard(rootPost, parentPost = null, onAuthorClick = { onAuthorClick(rootPost.author) }, onPostClick = {}, onImageClick = onImageClick, onLikeClick = { onLikeClick(rootPost) }, onQuoteClick = onQuoteClick 
                 }
                 item { Text("Replies (${replies.size})", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) }
                 items(replies, key = { it.uri }) { rep ->
-                    PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = { onPostClick(rep) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) }), onQuoteClick = onQuoteClick)
+                    PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = { onPostClick(rep) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) }, onQuoteClick = onQuoteClick)
 
                 }
             }
