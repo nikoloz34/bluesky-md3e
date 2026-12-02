@@ -435,7 +435,6 @@ AnimatedContent(
                             onImageClick = { push(Route.Image(it)) },
                             onLikeClick = { likePost(active, it) },
                             onQuoteClick = { openThread(active, it) },
-                            onQuoteClick = { openThread(active, it) }
                         )
 
                         is Route.Thread -> ThreadScreen(
