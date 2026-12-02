@@ -319,24 +319,15 @@ fun BskyApp() {
                         var wasGestureBack by remember { mutableStateOf(false) }
 
             PredictiveBackHandler(enabled = backStack.size > 1 || composing) { progressFlow ->
-                try {
-                    progressFlow.collect { event ->
-                        wasGestureBack = false
-                        backProgress = event.progress
-                    }
-                    androidx.compose.animation.core.animate(
-                        initialValue = backProgress,
-                        targetValue = 1f,
-                        animationSpec = androidx.compose.animation.core.tween(180)
-                    ) { value, _ -> backProgress = value }
-                    wasGestureBack = true
-                    pop()
-                    backProgress = 0f
-                } catch (_: CancellationException) {
-                    wasGestureBack = false
-                    backProgress = 0f
-                }
-            }
+    try {
+        progressFlow.collect { event -> backProgress = event.progress }
+        pop()
+        backProgress = 0f
+    } catch (_: CancellationException) {
+        backProgress = 0f
+    }
+}
+
 
 
 
@@ -391,27 +382,25 @@ fun BskyApp() {
                 }
 
                             val scaleMod = if (backProgress > 0f) Modifier.graphicsLayer {
-                    val s = 1f - (backProgress * 0.12f)
-                    scaleX = s
-                    scaleY = s
-                    translationX = backProgress * size.width
-                }.clip(RoundedCornerShape((backProgress * 32).dp)) else Modifier
+    val s = 1f - (backProgress * 0.12f)
+    scaleX = s
+    scaleY = s
+    translationX = backProgress * 60f
+}.clip(RoundedCornerShape((backProgress * 32).dp)) else Modifier
 
-                AnimatedContent(
-                    targetState = currentRoute,
-                    modifier = scaleMod,
-                    transitionSpec = {
-                        if (wasGestureBack) {
-                            wasGestureBack = false
-                            EnterTransition.None togetherWith ExitTransition.None
-                        } else if (goingBack) {
-                            slideInHorizontally { -it / 4 } + fadeIn() togetherWith slideOutHorizontally { it } + fadeOut()
-                        } else {
-                            slideInHorizontally { it } + fadeIn() togetherWith slideOutHorizontally { -it / 4 } + fadeOut()
-                        }
-                    },
-                    label = "route"
-                ) { r ->
+AnimatedContent(
+    targetState = currentRoute,
+    modifier = scaleMod,
+    transitionSpec = {
+        if (goingBack) {
+            slideInHorizontally { -it / 4 } + fadeIn() togetherWith slideOutHorizontally { it } + fadeOut()
+        } else {
+            slideInHorizontally { it } + fadeIn() togetherWith slideOutHorizontally { -it / 4 } + fadeOut()
+        }
+    },
+    label = "route"
+) { r ->
+
                     when (r) {
 
 
