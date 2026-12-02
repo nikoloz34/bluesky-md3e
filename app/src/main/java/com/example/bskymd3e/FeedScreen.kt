@@ -67,7 +67,8 @@ fun FeedScreen(
     onAuthorClick: (AuthorProfile) -> Unit,
     onPostClick: (PostView) -> Unit,
     onImageClick: (String) -> Unit,
-    onLikeClick: (PostView) -> Unit
+    onLikeClick: (PostView) -> Unit,
+    onQuoteClick: (PostView) -> Unit = {}
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val collapsed = scrollBehavior.state.collapsedFraction
@@ -113,7 +114,9 @@ fun FeedScreen(
                         onAuthorClick = { onAuthorClick(item.post.author) },
                         onPostClick = { onPostClick(item.post) },
                         onImageClick = onImageClick,
-                        onLikeClick = { onLikeClick(item.post) }
+                        onLikeClick = { onLikeClick(item.post) },
+                        onQuoteClick = onQuoteClick
+
                     )
                 }
             }
@@ -151,7 +154,8 @@ fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit) {
+fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit, onQuoteClick: (PostView) -> Unit = {}) {
+
     val uriHandler = LocalUriHandler.current
     val clipboardManager = LocalClipboardManager.current
 val haptic = LocalHapticFeedback.current
@@ -269,6 +273,64 @@ val context = LocalContext.current
                     }
                 }
             }
+        val quoted = post.embed?.record?.actual()
+        if (quoted != null && quoted.author != null && quoted.value != null) {
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        quoted.toPostView()?.let { onQuoteClick(it) }
+                    }
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (quoted.author.avatar != null) {
+                            AsyncImage(
+                                model = quoted.author.avatar,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(18.dp).clip(CircleShape)
+                            )
+                        }
+                        Text(
+                            text = quoted.author.displayName?.ifBlank { quoted.author.handle } ?: quoted.author.handle,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "@${quoted.author.handle}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (quoted.value.text.isNotBlank()) {
+                        Text(
+                            text = quoted.value.text,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 6,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    val qImg = quoted.embeds.firstOrNull()?.let { it.media ?: it }?.images?.firstOrNull()?.thumb
+                    if (qImg != null) {
+                        AsyncImage(
+                            model = qImg,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp).clip(RoundedCornerShape(12.dp))
+                        )
+                    }
+                }
+            }
+        }
 
 
             Spacer(Modifier.height(10.dp))
