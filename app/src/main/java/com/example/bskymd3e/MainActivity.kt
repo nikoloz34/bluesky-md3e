@@ -215,7 +215,7 @@ fun BskyApp() {
         val optimisticUri = if (isUnliking) null else "pending"
 
         applyLikeAll(post.uri, newCount, optimisticUri, posts, profilePosts, threadParents, threadReplies, activeThreadRoot) { p, pp, tp, tr, atr ->
-            posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; backStack = atr
+            posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; activeThreadRoot = atr
         }
 
         try {
