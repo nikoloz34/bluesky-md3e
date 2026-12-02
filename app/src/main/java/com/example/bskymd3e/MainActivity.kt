@@ -152,6 +152,8 @@ fun BskyApp() {
     var followingList by remember { mutableStateOf<List<AuthorProfile>>(emptyList()) }
     var followersCursor by remember { mutableStateOf<String?>(null) }
     var followingCursor by remember { mutableStateOf<String?>(null) }
+    var followersListState by remember { mutableStateOf(LazyListState()) }
+    var followingListState by remember { mutableStateOf(LazyListState()) }
 
 
     fun push(route: Route) { goingBack = false; backProgress = 0f; backStack = backStack + route }
@@ -315,6 +317,9 @@ fun BskyApp() {
         followingList = emptyList()
         followersCursor = null
         followingCursor = null
+        followersListState = LazyListState()
+        followingListState = LazyListState()
+
         push(Route.Follows(actor, initialTab))
         loadFollowsTab(s, actor.did, 0, true)
         loadFollowsTab(s, actor.did, 1, true)
@@ -473,6 +478,9 @@ fun BskyApp() {
                             initialTab = prevRoute.initialTab,
                             followers = followersList,
                             following = followingList,
+                             followersListState = followersListState,
+                             followingListState = followingListState,
+                           
                             loading = false,
                             hasMoreFollowers = false,
                             hasMoreFollowing = false,
@@ -599,6 +607,9 @@ AnimatedContent(
                         initialTab = r.initialTab,
                         followers = followersList,
                         following = followingList,
+                        followersListState = followersListState,
+                        followingListState = followingListState,
+
                         loading = loading,
                         hasMoreFollowers = followersCursor != null,
                         hasMoreFollowing = followingCursor != null,
