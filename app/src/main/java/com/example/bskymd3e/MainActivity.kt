@@ -419,7 +419,8 @@ AnimatedContent(
                             onAuthorClick = { openProfile(active, it) },
                             onPostClick = { openThread(active, it) },
                             onImageClick = { push(Route.Image(it)) },
-                            onLikeClick = { likePost(active, it) }
+                            onLikeClick = { likePost(active, it) },
+                            onQuoteClick = { openThread(active, it) }
                         )
                         is Route.Profile -> ProfileScreen(
                             prof = profileData ?: r.author,
@@ -432,7 +433,9 @@ AnimatedContent(
                             onLoadMore = { openProfile(active, r.author, true) },
                             onPostClick = { openThread(active, it) },
                             onImageClick = { push(Route.Image(it)) },
-                            onLikeClick = { likePost(active, it) }
+                            onLikeClick = { likePost(active, it) },
+                            onQuoteClick = { openThread(active, it) },
+                            onQuoteClick = { openThread(active, it) }
                         )
 
                         is Route.Thread -> ThreadScreen(
