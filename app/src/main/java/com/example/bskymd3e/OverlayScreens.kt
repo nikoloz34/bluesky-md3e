@@ -35,6 +35,8 @@ import coil3.compose.AsyncImage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -306,43 +308,128 @@ fun FollowsScreen(
                 }
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth().clickable { onAuthorClick(user) }
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(12.dp)
-                    ) {
-                        AsyncImage(
-                            model = user.avatar,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(44.dp).clip(CircleShape)
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(user.displayName?.ifBlank { user.handle } ?: user.handle, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("@${user.handle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (!user.description.isNullOrBlank()) {
-                                Text(user.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-                            }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FollowsScreen(
+    actor: AuthorProfile,
+    initialTab: Int,
+    followers: List<AuthorProfile>,
+    following: List<AuthorProfile>,
+    loading: Boolean,
+    hasMoreFollowers: Boolean,
+    hasMoreFollowing: Boolean,
+    myDid: String,
+    onBack: () -> Unit,
+    onSelectTab: (Int) -> Unit,
+    onLoadMore: (Int) -> Unit,
+    onAuthorClick: (AuthorProfile) -> Unit,
+    onFollowToggle: (AuthorProfile) -> Unit
+) {
+    val pagerState = rememberPagerState(initialPage = initialTab, pageCount = { 2 })
+    val coroutineScope = rememberCoroutineScope()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+
+    LaunchedEffect(pagerState.currentPage) {
+        onSelectTab(pagerState.currentPage)
+    }
+
+    Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+                TopAppBar(
+                    scrollBehavior = scrollBehavior,
+                    windowInsets = WindowInsets.statusBars,
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                         }
-                        if (user.did.isNotBlank() && user.did != myDid) {
-                            Spacer(Modifier.width(8.dp))
-                            val isFollowing = user.viewer?.following != null
-                            if (isFollowing) {
-                                FilledTonalButton(onClick = { onFollowToggle(user) }) { Text("Following") }
-                            } else {
-                                Button(onClick = { onFollowToggle(user) }) { Text("+ Follow") }
+                    },
+                    title = {
+                        Column {
+                            Text(actor.displayName?.ifBlank { actor.handle } ?: actor.handle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("@${actor.handle}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                )
+                PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
+                    Tab(
+                        selected = pagerState.currentPage == 0,
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
+                        text = { Text("Followers (${actor.followersCount})") }
+                    )
+                    Tab(
+                        selected = pagerState.currentPage == 1,
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
+                        text = { Text("Following (${actor.followsCount})") }
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
+            val activeList = if (page == 0) followers else following
+            val hasMore = if (page == 0) hasMoreFollowers else hasMoreFollowing
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 24.dp,
+                    start = 12.dp,
+                    end = 12.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                itemsIndexed(activeList, key = { _, u -> "${page}_${u.did}" }) { idx, user ->
+                    if (idx >= activeList.size - 4 && hasMore && !loading) {
+                        LaunchedEffect(idx, page) { onLoadMore(page) }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth().clickable { onAuthorClick(user) }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(12.dp)
+                        ) {
+                            AsyncImage(
+                                model = user.avatar,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(44.dp).clip(CircleShape)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(user.displayName?.ifBlank { user.handle } ?: user.handle, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("@${user.handle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (!user.description.isNullOrBlank()) {
+                                    Text(user.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                                }
+                            }
+                            if (user.did.isNotBlank() && user.did != myDid) {
+                                Spacer(Modifier.width(8.dp))
+                                val isFollowing = user.viewer?.following != null
+                                if (isFollowing) {
+                                    FilledTonalButton(onClick = { onFollowToggle(user) }) { Text("Following") }
+                                } else {
+                                    Button(onClick = { onFollowToggle(user) }) { Text("+ Follow") }
+                                }
                             }
                         }
                     }
                 }
-            }
-            if (loading) {
-                item {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                if (loading) {
+                    item {
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
                     }
                 }
             }
