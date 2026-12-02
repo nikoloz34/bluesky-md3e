@@ -62,6 +62,7 @@ import kotlinx.serialization.Serializable
     val description: String? = null,
     val followersCount: Int = 0,
     val followsCount: Int = 0
+    val viewer: ProfileViewerState? = null
 )
 
 @Serializable data class PostRecord(val text: String = "", val createdAt: String = "")
@@ -72,3 +73,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class StrongRef(val uri: String, val cid: String)
 @Serializable data class CreateRecordResponse(val uri: String, val cid: String = "")
 @Serializable data class DeleteRecordRequest(val repo: String, val collection: String, val rkey: String)
+@Serializable data class ProfileViewerState(val following: String? = null, val followedBy: String? = null)
+@Serializable data class FollowRecord(@kotlinx.serialization.SerialName("\$type") val type: String = "app.bsky.graph.follow", val subject: String, val createdAt: String)
+@Serializable data class FollowersResponse(val followers: List<AuthorProfile> = emptyList(), val cursor: String? = null)
+@Serializable data class FollowsResponse(val follows: List<AuthorProfile> = emptyList(), val cursor: String? = null)
