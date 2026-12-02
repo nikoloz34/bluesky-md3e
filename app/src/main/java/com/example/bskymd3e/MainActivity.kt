@@ -117,9 +117,12 @@ fun BskyApp() {
     }
 
 
-    var session by remember {
-        val jwt = prefs.getString("jwt", null); val did = prefs.getString("did", null); val h = prefs.getString("handle", null)
-        mutableStateOf(if (jwt != null && did != null && h != null) SessionResponse(jwt, did, h) else null)
+        var session by remember {
+        val jwt = prefs.getString("jwt", null)
+        val did = prefs.getString("did", null)
+        val handle = prefs.getString("handle", null)
+        val refresh = prefs.getString("refresh", "") ?: ""
+        mutableStateOf(if (jwt != null && did != null && handle != null) SessionResponse(jwt, did, handle, refresh) else null)
     }
     var handle by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -151,21 +154,49 @@ fun BskyApp() {
         if (backStack.size > 1) { goingBack = true; backStack = backStack.dropLast(1) }
     }
     fun loadFeed(s: SessionResponse, feedTab: Int = tab, reset: Boolean = true) = scope.launch {
+        suspend fun refreshAuth(s: SessionResponse): SessionResponse? {
+        if (s.refreshJwt.isBlank()) return null
+        return try {
+            val fresh: SessionResponse = client.post(base + "com.atproto.server.refreshSession") {
+                header(HttpHeaders.Authorization, "Bearer ${s.refreshJwt}")
+            }.body()
+            prefs.edit().putString("jwt", fresh.accessJwt).putString("did", fresh.did).putString("handle", fresh.handle).putString("refresh", fresh.refreshJwt).apply()
+            session = fresh
+            fresh
+        } catch (_: Exception) {
+            prefs.edit().clear().apply()
+            session = null
+            null
+        }
+    }
+
+    fun loadFeed(s: SessionResponse, feedTab: Int = tab, reset: Boolean = true): kotlinx.coroutines.Job = scope.launch {
         if (loading) return@launch
         loading = true; error = null
         try {
             val endpoint = if (feedTab == 0) "app.bsky.feed.getTimeline" else "app.bsky.feed.getFeed"
             val res: TimelineResponse = client.get(base + endpoint) {
                 header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
-                if (feedTab == 1) parameter("feed", "at" + "://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot")
+                if (feedTab == 1) parameter("feed", "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot")
                 parameter("limit", 25)
                 if (!reset && cursor != null) parameter("cursor", cursor)
             }.body()
-            posts = if (reset) res.feed else (posts + res.feed).distinctBy { it.post.uri }
+            posts = if (reset) res.feed else (posts + res.feed)
             cursor = res.cursor
-        } catch (e: Exception) { error = e.localizedMessage }
-        finally { loading = false }
+            loading = false
+        } catch (e: Exception) {
+            loading = false
+            if (reset) {
+                val fresh = refreshAuth(s)
+                if (fresh != null) {
+                    loadFeed(fresh, feedTab, true)
+                    return@launch
+                }
+            }
+            error = e.localizedMessage
+        }
     }
+
 
     fun openProfile(s: SessionResponse, author: AuthorProfile, reset: Boolean = true) = scope.launch {
         if (loading && !reset) return@launch
@@ -267,7 +298,7 @@ fun BskyApp() {
                                 contentType(ContentType.Application.Json)
                                 setBody(LoginRequest(handle.trim().removePrefix("@"), password.trim()))
                             }.body()
-                            prefs.edit().putString("jwt", res.accessJwt).putString("did", res.did).putString("handle", res.handle).apply()
+                            prefs.edit().putString("jwt", res.accessJwt).putString("did", res.did).putString("handle", res.handle).putString("refresh", res.refreshJwt).apply()
                             session = res
                         } catch (_: Exception) { error = "Login failed" }
                         finally { loading = false }
