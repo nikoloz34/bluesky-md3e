@@ -527,10 +527,8 @@ AnimatedContent(
                             onPostClick = { openThread(active, it) },
                             onImageClick = { push(Route.Image(it)) },
                             onLikeClick = { likePost(active, it) },
-                            onQuoteClick = { openThread(active, it) },
-                            myDid = active.did,
-onFollowToggle = { toggleFollow(active, it) },
-onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) }
+                            onQuoteClick = { openThread(active, it) }
+                            
 
                         )
                         is Route.Profile -> ProfileScreen(
