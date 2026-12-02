@@ -153,7 +153,7 @@ fun BskyApp() {
         if (composing) { composing = false; return }
         if (backStack.size > 1) { goingBack = true; backStack = backStack.dropLast(1) }
     }
-    fun loadFeed(s: SessionResponse, feedTab: Int = tab, reset: Boolean = true) = scope.launch {
+    
         suspend fun refreshAuth(s: SessionResponse): SessionResponse? {
         if (s.refreshJwt.isBlank()) return null
         return try {
@@ -168,7 +168,7 @@ fun BskyApp() {
             session = null
             null
         }
-    }
+    
 
     fun loadFeed(s: SessionResponse, feedTab: Int = tab, reset: Boolean = true): kotlinx.coroutines.Job = scope.launch {
         if (loading) return@launch
