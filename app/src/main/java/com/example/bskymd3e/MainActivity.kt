@@ -44,6 +44,9 @@ sealed interface Route {
     data class Thread(val post: PostView) : Route
     data class Image(val url: String) : Route
     data class Follows(val actor: AuthorProfile, val initialTab: Int) : Route
+        data class Follows(val actor: AuthorProfile, val initialTab: Int) : Route
+    data class Search(val initialQuery: String = "") : Route
+
 }
 private fun applyLikeAll(
     targetUri: String,
@@ -162,6 +165,10 @@ fun BskyApp() {
     var wasGestureBack by remember { mutableStateOf(false) }
     var followersList by remember { mutableStateOf<List<AuthorProfile>>(emptyList()) }
     var followingList by remember { mutableStateOf<List<AuthorProfile>>(emptyList()) }
+        var searchPosts by remember { mutableStateOf<List<PostView>>(emptyList()) }
+    var searchActors by remember { mutableStateOf<List<AuthorProfile>>(emptyList()) }
+    var searchPostsCursor by remember { mutableStateOf<String?>(null) }
+    var searchActorsCursor by remember { mutableStateOf<String?>(null) }
     var followersCursor by remember { mutableStateOf<String?>(null) }
     var followingCursor by remember { mutableStateOf<String?>(null) }
     var followersListState by remember { mutableStateOf(LazyListState()) }
@@ -380,6 +387,42 @@ fun BskyApp() {
         loadFollowsTab(s, actor.did, 0, true)
         loadFollowsTab(s, actor.did, 1, true)
     }
+    fun runSearch(s: SessionResponse, q: String, tabIdx: Int, reset: Boolean = true) = scope.launch {
+        if (q.isBlank() || (loading && !reset)) return@launch
+        loading = true
+        try {
+            if (tabIdx == 0) {
+                val res: SearchPostsResponse = client.get(base + "app.bsky.feed.searchPosts") {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                    parameter("q", q)
+                    parameter("limit", 25)
+                    if (!reset && searchPostsCursor != null) parameter("cursor", searchPostsCursor)
+                }.body()
+                searchPosts = if (reset) res.posts else (searchPosts + res.posts).distinctBy { it.uri }
+                searchPostsCursor = res.cursor
+            } else {
+                val res: SearchActorsResponse = client.get(base + "app.bsky.actor.searchActors") {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                    parameter("q", q)
+                    parameter("limit", 25)
+                    if (!reset && searchActorsCursor != null) parameter("cursor", searchActorsCursor)
+                }.body()
+                searchActors = if (reset) res.actors else (searchActors + res.actors).distinctBy { it.did }
+                searchActorsCursor = res.cursor
+            }
+        } catch (_: Exception) {
+        } finally {
+            loading = false
+        }
+    }
+
+    fun openSearch(initialQuery: String = "") {
+        searchPosts = emptyList()
+        searchActors = emptyList()
+        searchPostsCursor = null
+        searchActorsCursor = null
+        push(Route.Search(initialQuery))
+    }
 
     fun toggleFollow(s: SessionResponse, target: AuthorProfile) = scope.launch {
         val existingFollowUri = target.viewer?.following
@@ -566,6 +609,22 @@ fun BskyApp() {
                             onAuthorClick = {},
                             onFollowToggle = {}
                         )
+                        is Route.Search -> SearchScreen(
+                            initialQuery = prevRoute.initialQuery,
+                            postResults = searchPosts,
+                            actorResults = searchActors,
+                            loading = false,
+                            hasMorePosts = false,
+                            hasMoreActors = false,
+                            myDid = active.did,
+                            onBack = {},
+                            onSearch = { _, _, _ -> },
+                            onAuthorClick = {},
+                            onPostClick = {},
+                            onImageClick = {},
+                            onLikeClick = {},
+                            onFollowToggle = {}
+                        )
 
                         }
                     }
@@ -610,8 +669,8 @@ AnimatedContent(
                             onPostClick = { openThread(active, it) },
                             onImageClick = { push(Route.Image(it)) },
                             onLikeClick = { likePost(active, it) },
-                            onQuoteClick = { openThread(active, it) }
-                            
+                            onQuoteClick = { openThread(active, it) },
+                            onSearchClick = { openSearch() }
 
                         )
                         is Route.Profile -> {
@@ -702,6 +761,23 @@ AnimatedContent(
                         onAuthorClick = { openProfile(active, it) },
                         onFollowToggle = { toggleFollow(active, it) }
                     )
+                        is Route.Search -> SearchScreen(
+                            initialQuery = r.initialQuery,
+                            postResults = searchPosts,
+                            actorResults = searchActors,
+                            loading = loading,
+                            hasMorePosts = searchPostsCursor != null,
+                            hasMoreActors = searchActorsCursor != null,
+                            myDid = active.did,
+                            onBack = { pop() },
+                            onSearch = { q, tabIdx, reset -> runSearch(active, q, tabIdx, reset) },
+                            onAuthorClick = { openProfile(active, it) },
+                            onPostClick = { openThread(active, it) },
+                            onImageClick = { push(Route.Image(it)) },
+                            onLikeClick = { likePost(active, it) },
+                            onQuoteClick = { openThread(active, it) },
+                            onFollowToggle = { toggleFollow(active, it) }
+                        )
 
                         }
                                                         if (composing) {
