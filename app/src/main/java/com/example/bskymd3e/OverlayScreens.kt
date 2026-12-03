@@ -260,63 +260,6 @@ fun FollowsScreen(
     val pagerState = rememberPagerState(initialPage = initialTab, pageCount = { 2 })
     val coroutineScope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-
-    LaunchedEffect(pagerState.currentPage) {
-        onSelectTab(pagerState.currentPage)
-    }
-
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    TopAppBar(
-                        scrollBehavior = scrollBehavior,
-                        windowInsets = WindowInsets.statusBars,
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            scrolledContainerColor = Color.Transparent
-                        ),
-                        navigationIcon = {
-                            IconButton(onClick = onBack) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                            }
-                        },
-                        title = {
-                            Column {
-                                Text(actor.displayName?.ifBlank { actor.handle } ?: actor.handle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("@${actor.handle}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    )
-                    PrimaryTabRow(
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun FollowsScreen(
-    actor: AuthorProfile,
-    initialTab: Int,
-    followers: List<AuthorProfile>,
-    following: List<AuthorProfile>,
-    followersListState: LazyListState = rememberLazyListState(),
-    followingListState: LazyListState = rememberLazyListState(),
-    loading: Boolean,
-    hasMoreFollowers: Boolean,
-    hasMoreFollowing: Boolean,
-    myDid: String,
-    onBack: () -> Unit,
-    onSelectTab: (Int) -> Unit,
-    onLoadMore: (Int) -> Unit,
-    onAuthorClick: (AuthorProfile) -> Unit,
-    onFollowToggle: (AuthorProfile) -> Unit
-) {
-    val pagerState = rememberPagerState(initialPage = initialTab, pageCount = { 2 })
-    val coroutineScope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val collapsed = scrollBehavior.state.collapsedFraction
     val headerBg = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
 
