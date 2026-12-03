@@ -45,7 +45,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 
 
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ProfileScreen(
     prof: AuthorProfile,
@@ -86,21 +86,22 @@ fun ProfileScreen(
         }
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
-                     PullToRefreshBox(
-                isRefreshing = loading && posts.isNotEmpty(),
-                onRefresh = onRefresh,
-                state = pullState,
-                indicator = {
-                    PullToRefreshDefaults.Indicator(
-                        state = pullState,
-                        isRefreshing = loading && posts.isNotEmpty(),
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = innerPadding.calculateTopPadding())
-                    )
-                },
-                modifier = Modifier.fillMaxSize()
-            ) {
+                               PullToRefreshBox(
+              isRefreshing = loading && posts.isNotEmpty(),
+              onRefresh = onRefresh,
+              state = pullState,
+              indicator = {
+                  PullToRefreshDefaults.LoadingIndicator(
+                      state = pullState,
+                      isRefreshing = loading && posts.isNotEmpty(),
+                      modifier = Modifier
+                          .align(Alignment.TopCenter)
+                          .padding(top = innerPadding.calculateTopPadding())
+                  )
+              },
+              modifier = Modifier.fillMaxSize()
+          ) {
+
    
                 LazyColumn(
                     state = listState,
@@ -161,7 +162,8 @@ fun ProfileScreen(
                     if (loading && posts.isNotEmpty()) {
                         item {
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                LoadingIndicator(modifier = Modifier.size(36.dp))
+
                             }
                         }
                     }
@@ -169,7 +171,8 @@ fun ProfileScreen(
             }
 
             if (loading && posts.isEmpty()) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(48.dp))
+
             }
 
             StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
@@ -304,7 +307,7 @@ fun FullScreenImageViewer(imageUrl: String, onClose: () -> Unit) {
 
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FollowsScreen(
     actor: AuthorProfile,
@@ -445,7 +448,9 @@ fun FollowsScreen(
                 if (loading) {
                     item {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
+                            
+                         LoadingIndicator(modifier = Modifier.size(40.dp))
+
                         }
                     }
                 }
