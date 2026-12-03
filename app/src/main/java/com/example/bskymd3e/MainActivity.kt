@@ -117,7 +117,6 @@ fun BskyApp() {
         }
     }
 
-    } 
     var crashReport by remember {
         val f = File(ctx.filesDir, "last_crash.txt")
         mutableStateOf(if (f.exists()) f.readText().also { f.delete() } else null)
