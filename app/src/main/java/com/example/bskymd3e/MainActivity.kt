@@ -255,14 +255,16 @@ fun BskyApp() {
         try {
             val loadedProf: AuthorProfile = if (reset) {
                 client.get(base + "app.bsky.actor.getProfile") {
-                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("actor", author.handle)
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("actor", author.handle.ifBlank { author.did })
+
                 }.body()
             } else {
                 existing?.profile ?: author
             }
             val currentCursor = if (reset) null else existing?.cursor
             val feedRes: TimelineResponse = client.get(base + "app.bsky.feed.getAuthorFeed") {
-                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("actor", author.handle); parameter("filter", "posts_no_replies"); parameter("limit", 25)
+                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("actor", author.handle.ifBlank { author.did })
+; parameter("filter", "posts_no_replies"); parameter("limit", 25)
                 if (!reset && currentCursor != null) parameter("cursor", currentCursor)
             }.body()
             val prevPosts = if (reset) emptyList() else (existing?.posts ?: emptyList())
@@ -669,7 +671,13 @@ AnimatedContent(
                             onImageClick = { push(Route.Image(it)) },
                             onLikeClick = { likePost(active, it) },
                             onQuoteClick = { openThread(active, it) },
-                            onSearchClick = { openSearch() }
+                            onSearchClick = { openSearch() },
+                            onMentionClick = { actor ->
+                                val clean = actor.removePrefix("@")
+                                openProfile(active, AuthorProfile(did = if (clean.startsWith("did:")) clean else "", handle = clean))
+                            },
+                            onHashtagClick = { tag -> openSearch(tag) }
+                        
 
                         )
                         is Route.Profile -> {
@@ -690,7 +698,13 @@ AnimatedContent(
         myDid = active.did,
         onFollowToggle = { toggleFollow(active, it) },
         onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) },
-        onAuthorClick = { openProfile(active, it) }
+        onAuthorClick = { openProfile(active, it) },
+        onMentionClick = { actor ->
+                                val clean = actor.removePrefix("@")
+                                openProfile(active, AuthorProfile(did = if (clean.startsWith("did:")) clean else "", handle = clean))
+                            },
+                            onHashtagClick = { tag -> openSearch(tag) }
+
     )
 }
 
@@ -711,6 +725,12 @@ AnimatedContent(
                             myDid = active.did,
                         onFollowToggle = { toggleFollow(active, it) },
                             onQuoteClick = { openThread(active, it) },
+                                                        onMentionClick = { actor ->
+                                val clean = actor.removePrefix("@")
+                                openProfile(active, AuthorProfile(did = if (clean.startsWith("did:")) clean else "", handle = clean))
+                            },
+                            onHashtagClick = { tag -> openSearch(tag) },
+
                             onSendReply = { text ->
                                 scope.launch {
                                     val rootPost = threadParents.firstOrNull() ?: r.post
@@ -775,7 +795,13 @@ AnimatedContent(
                             onImageClick = { push(Route.Image(it)) },
                             onLikeClick = { likePost(active, it) },
                             onQuoteClick = { openThread(active, it) },
-                            onFollowToggle = { toggleFollow(active, it) }
+                            onFollowToggle = { toggleFollow(active, it) },
+                                onMentionClick = { actor ->
+                                val clean = actor.removePrefix("@")
+                                openProfile(active, AuthorProfile(did = if (clean.startsWith("did:")) clean else "", handle = clean))
+                            },
+                            onHashtagClick = { tag -> openSearch(tag) }
+
                         )
 
                         }
