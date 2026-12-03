@@ -54,6 +54,12 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import kotlinx.coroutines.launch
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 
 
 
@@ -75,7 +81,10 @@ fun FeedScreen(
     onPostClick: (PostView) -> Unit,
     onImageClick: (String) -> Unit,
     onLikeClick: (PostView) -> Unit,
-    onQuoteClick: (PostView) -> Unit = {}
+    onQuoteClick: (PostView) -> Unit = {},
+    onMentionClick: (String) -> Unit = {},
+    onHashtagClick: (String) -> Unit = {}
+
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val collapsed = scrollBehavior.state.collapsedFraction
@@ -149,7 +158,10 @@ fun FeedScreen(
                             onLikeClick = { onLikeClick(item.post) },
                             onQuoteClick = onQuoteClick,
                             repostedBy = item.reason?.by,
-                            onRepostAuthorClick = { item.reason?.by?.let { onAuthorClick(it) } }
+                            onRepostAuthorClick = { item.reason?.by?.let { onAuthorClick(it) } },
+                    onMentionClick = onMentionClick,
+                     onHashtagClick = onHashtagClick
+
                         )
                     }
                     if (loading && posts.isNotEmpty()) {
@@ -213,6 +225,104 @@ fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
         )
     }
 }
+@Composable
+fun RichBskyText(
+    text: String,
+    facets: List<Facet> = emptyList(),
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+    color: Color = Color.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    modifier: Modifier = Modifier,
+    onMentionClick: (String) -> Unit = {},
+    onHashtagClick: (String) -> Unit = {}
+) {
+    val uriHandler = LocalUriHandler.current
+    val linkColor = MaterialTheme.colorScheme.primary
+    val linkStyles = remember(linkColor) {
+        TextLinkStyles(style = SpanStyle(color = linkColor, fontWeight = FontWeight.Medium))
+    }
+
+    val annotated = remember(text, facets, linkColor) {
+        data class SpanItem(val start: Int, val end: Int, val kind: String, val target: String)
+        val spans = mutableListOf<SpanItem>()
+
+        if (facets.isNotEmpty()) {
+            val utf8 = text.toByteArray(Charsets.UTF_8)
+            fun byteToChar(byteIdx: Int): Int {
+                val clamped = byteIdx.coerceIn(0, utf8.size)
+                return String(utf8, 0, clamped, Charsets.UTF_8).length
+            }
+            for (f in facets) {
+                val s = byteToChar(f.index.byteStart).coerceIn(0, text.length)
+                val e = byteToChar(f.index.byteEnd).coerceIn(0, text.length)
+                if (e <= s) continue
+                val feat = f.features.firstOrNull() ?: continue
+                when {
+                    feat.type.endsWith("#mention") && !feat.did.isNullOrBlank() ->
+                        spans.add(SpanItem(s, e, "mention", feat.did))
+                    feat.type.endsWith("#link") && !feat.uri.isNullOrBlank() ->
+                        spans.add(SpanItem(s, e, "link", feat.uri))
+                    feat.type.endsWith("#tag") && !feat.tag.isNullOrBlank() ->
+                        spans.add(SpanItem(s, e, "tag", "#${feat.tag.removePrefix("#")}"))
+                }
+            }
+        }
+
+        // Regex fallback for bios (no facets) or plain-text links/mentions/hashtags
+        val urlRegex = Regex("""https?://[^\s)\]]+""")
+        val mentionRegex = Regex("""(?<![\w@])@[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+""")
+        val tagRegex = Regex("""(?<![\w#])#[a-zA-Z0-9_]{1,64}""")
+
+        fun overlaps(s: Int, e: Int) = spans.any { s < it.end && e > it.start }
+
+        for (m in urlRegex.findAll(text)) {
+            val s = m.range.first; val e = m.range.last + 1
+            if (!overlaps(s, e)) spans.add(SpanItem(s, e, "link", m.value))
+        }
+        for (m in mentionRegex.findAll(text)) {
+            val s = m.range.first; val e = m.range.last + 1
+            if (!overlaps(s, e)) spans.add(SpanItem(s, e, "mention", m.value.removePrefix("@")))
+        }
+        for (m in tagRegex.findAll(text)) {
+            val s = m.range.first; val e = m.range.last + 1
+            if (!overlaps(s, e)) spans.add(SpanItem(s, e, "tag", m.value))
+        }
+
+        val sorted = spans.sortedBy { it.start }
+        buildAnnotatedString {
+            var cursor = 0
+            for (sp in sorted) {
+                if (sp.start < cursor || sp.start >= text.length) continue
+                val end = sp.end.coerceAtMost(text.length)
+                if (sp.start > cursor) append(text.substring(cursor, sp.start))
+                val label = text.substring(sp.start, end)
+                val annotation = LinkAnnotation.Clickable(
+                    tag = "${sp.kind}:${sp.target}",
+                    styles = linkStyles
+                ) {
+                    when (sp.kind) {
+                        "link" -> runCatching { uriHandler.openUri(sp.target) }
+                        "mention" -> onMentionClick(sp.target)
+                        "tag" -> onHashtagClick(sp.target)
+                    }
+                }
+                withLink(annotation) { append(label) }
+                cursor = end
+            }
+            if (cursor < text.length) append(text.substring(cursor))
+        }
+    }
+
+    Text(
+        text = annotated,
+        style = style,
+        color = color,
+        maxLines = maxLines,
+        overflow = overflow,
+        modifier = modifier
+    )
+}
 
 
 
@@ -221,7 +331,10 @@ fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalFoundationApi::class)
 fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit, onQuoteClick: (PostView) -> Unit = {}, showFollowButton: Boolean = false, onFollowClick: () -> Unit = {},
     repostedBy: AuthorProfile? = null,
-    onRepostAuthorClick: () -> Unit = {}
+    onRepostAuthorClick: () -> Unit = {},
+    onMentionClick: (String) -> Unit = {},
+    onHashtagClick: (String) -> Unit = {}
+         
 
 ) {
 
@@ -294,7 +407,17 @@ val context = LocalContext.current
             }
         }
 
-            if (post.record.text.isNotBlank()) { Spacer(Modifier.height(10.dp)); Text(post.record.text, style = MaterialTheme.typography.bodyLarge) }
+                        if (post.record.text.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                RichBskyText(
+                    text = post.record.text,
+                    facets = post.record.facets,
+                    style = MaterialTheme.typography.bodyLarge,
+                    onMentionClick = onMentionClick,
+                    onHashtagClick = onHashtagClick
+                )
+            }
+
 
             val activeEmbed = post.embed?.media ?: post.embed
             activeEmbed?.images?.firstOrNull()?.let { img ->
@@ -415,14 +538,18 @@ val context = LocalContext.current
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (quoted.value.text.isNotBlank()) {
-                        Text(
+                                        if (quoted.value.text.isNotBlank()) {
+                        RichBskyText(
                             text = quoted.value.text,
+                            facets = quoted.value.facets,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 6,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            onMentionClick = onMentionClick,
+                            onHashtagClick = onHashtagClick
                         )
                     }
+
                     val qImg = quoted.embeds.firstOrNull()?.let { it.media ?: it }?.images?.firstOrNull()?.thumb
                     if (qImg != null) {
                         AsyncImage(
