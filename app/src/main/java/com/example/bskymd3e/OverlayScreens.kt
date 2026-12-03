@@ -42,73 +42,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ProfileScreen(
-    prof: AuthorProfile,
-    posts: List<FeedViewPost>,
-    loading: Boolean,
-    hasMore: Boolean,
-    listState: LazyListState = rememberLazyListState(),
-    onLoadMore: () -> Unit,
-    onBack: () -> Unit,
-    onPostClick: (PostView) -> Unit,
-    onImageClick: (String) -> Unit,
-    onLikeClick: (PostView) -> Unit,
-    onQuoteClick: (PostView) -> Unit = {},
-        myDid: String = "",
-    onFollowToggle: (AuthorProfile) -> Unit = {},
-    onOpenFollows: (AuthorProfile, Int) -> Unit = { _, _ -> },
-    onAuthorClick: (AuthorProfile) -> Unit = {}
 
-
-) {
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                modifier = Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f)).graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                title = { Text(prof.displayName?.ifBlank { prof.handle } ?: prof.handle, maxLines = 1) }
-            )
-        }
-    ) { innerPadding ->
-        Box(Modifier.fillMaxSize()) {
-            LazyColumn(
-                state = listState,
-    modifier = Modifier.fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = 32.dp, start = 12.dp, end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item {
-                    Column(Modifier.padding(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        AsyncImage(model = prof.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(CircleShape))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(prof.displayName?.ifBlank { prof.handle } ?: prof.handle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("@${prof.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                Text(
-                                    "${prof.followersCount} followers",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable { onOpenFollows(prof, 0) }
-                                )
-                                Text(
-                                    "${prof.followsCount} following",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable { onOpenFollows(prof, 1) }
-                                )
-                            }
-                        }
-                        if (prof.did.isNotBlank() && prof.did != myDid) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
