@@ -44,7 +44,6 @@ sealed interface Route {
     data class Thread(val post: PostView) : Route
     data class Image(val url: String) : Route
     data class Follows(val actor: AuthorProfile, val initialTab: Int) : Route
-        data class Follows(val actor: AuthorProfile, val initialTab: Int) : Route
     data class Search(val initialQuery: String = "") : Route
 
 }
