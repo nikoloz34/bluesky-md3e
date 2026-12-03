@@ -554,7 +554,8 @@ AnimatedContent(
                             onQuoteClick = { openThread(active, it) },
                                  myDid = active.did,
                         onFollowToggle = { toggleFollow(active, it) },
-                        onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) }
+                        onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) },
+                        onAuthorClick = { openProfile(active, it) }
 
                         )
 
