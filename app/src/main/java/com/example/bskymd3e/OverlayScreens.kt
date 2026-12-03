@@ -388,9 +388,4 @@ fun FollowsScreen(
     }
 }
 
-                }
-            }
-        }
-    }
-}
 
