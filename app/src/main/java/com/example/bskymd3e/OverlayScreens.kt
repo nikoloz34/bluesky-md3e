@@ -71,12 +71,8 @@ fun ProfileScreen(
     onFollowToggle: (AuthorProfile) -> Unit = {},
     onOpenFollows: (AuthorProfile, Int) -> Unit = { _, _ -> },
     onAuthorClick: (AuthorProfile) -> Unit = {},
-    onAuthorClick: (AuthorProfile) -> Unit = {},
     onMentionClick: (String) -> Unit = {},
-    onHashtagClick: (String) -> Unit = {},
-    onQuoteClick = onQuoteClick,
-    onMentionClick = onMentionClick,
-    onHashtagClick = onHashtagClick
+    onHashtagClick: (String) -> Unit = {}
 
 
 ) {
