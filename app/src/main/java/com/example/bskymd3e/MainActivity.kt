@@ -36,6 +36,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.time.Instant
+import io.ktor.client.plugins.HttpTimeout
 
 sealed interface Route {
     data object Feed : Route
@@ -109,8 +110,13 @@ fun BskyApp() {
     val prefs = remember { ctx.getSharedPreferences("bsky", Context.MODE_PRIVATE) }
     val base = "https" + "://bsky.social/xrpc/"
     val scope = rememberCoroutineScope()
-    val client = remember {
-        HttpClient(Android) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; encodeDefaults = true }) } }
+        val client = remember {
+        HttpClient(Android) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; encodeDefaults = true }) }
+            install(HttpTimeout) { requestTimeoutMillis = 12_000; connectTimeoutMillis = 8_000 }
+        }
+    }
+
     } 
     var crashReport by remember {
         val f = File(ctx.filesDir, "last_crash.txt")
@@ -162,8 +168,12 @@ fun BskyApp() {
         if (backStack.size > 1) { goingBack = true; backStack = backStack.dropLast(1) }
     }
     
-        suspend fun refreshAuth(s: SessionResponse): SessionResponse? {
-        if (s.refreshJwt.isBlank()) return null
+            suspend fun refreshAuth(s: SessionResponse): SessionResponse? {
+        if (s.refreshJwt.isBlank()) {
+            prefs.edit().clear().apply()
+            session = null
+            return null
+        }
         return try {
             val fresh: SessionResponse = client.post(base + "com.atproto.server.refreshSession") {
                 header(HttpHeaders.Authorization, "Bearer ${s.refreshJwt}")
@@ -176,10 +186,10 @@ fun BskyApp() {
             session = null
             null
         }
-        }
+    }
 
-    fun loadFeed(s: SessionResponse, feedTab: Int = tab, reset: Boolean = true): kotlinx.coroutines.Job = scope.launch {
-        if (loading) return@launch
+    fun loadFeed(s: SessionResponse, feedTab: Int = tab, reset: Boolean = true, canRefresh: Boolean = true): kotlinx.coroutines.Job = scope.launch {
+        if (loading && !reset) return@launch
         loading = true; error = null
         try {
             val endpoint = if (feedTab == 0) "app.bsky.feed.getTimeline" else "app.bsky.feed.getFeed"
@@ -194,16 +204,17 @@ fun BskyApp() {
             loading = false
         } catch (e: Exception) {
             loading = false
-            if (reset) {
+            if (reset && canRefresh) {
                 val fresh = refreshAuth(s)
                 if (fresh != null) {
-                    loadFeed(fresh, feedTab, true)
+                    loadFeed(fresh, feedTab, reset = true, canRefresh = false)
                     return@launch
                 }
             }
             error = e.localizedMessage
         }
     }
+
 
 
     fun openProfile(s: SessionResponse, author: AuthorProfile, reset: Boolean = true) = scope.launch {
@@ -375,7 +386,8 @@ fun BskyApp() {
     }
 
 
-    LaunchedEffect(session) { session?.let { loadFeed(it, tab, true) } }
+        LaunchedEffect(session?.did, tab) { session?.let { loadFeed(it, tab, true) } }
+
 
     if (session == null) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -527,7 +539,7 @@ AnimatedContent(
 
                             listState = feedListState,
                             onTabChange = { tab = it },
-                            onLogout = { session = null },
+                            onLogout = { prefs.edit().clear().apply(); posts = emptyList(); cursor = null; session = null },                       
                             onLoadMore = { loadFeed(active, tab, false) },
                             onRefresh = { loadFeed(active) },
                             onCompose = { composing = true },
@@ -547,7 +559,8 @@ AnimatedContent(
 
                             listState = profileListState,
                             onBack = { pop() },
-                            onLoadMore = { openProfile(active, r.author, true) },
+                            onLoadMore = { openProfile(active, r.author, false) },
+                            onRefresh = { openProfile(active, r.author, true) },
                             onPostClick = { openThread(active, it) },
                             onImageClick = { push(Route.Image(it)) },
                             onLikeClick = { likePost(active, it) },
