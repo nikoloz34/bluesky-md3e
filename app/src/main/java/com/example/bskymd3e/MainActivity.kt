@@ -149,6 +149,13 @@ fun BskyApp() {
     var profileData by remember { mutableStateOf<AuthorProfile?>(null) }
     var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
     var profileCursor by remember { mutableStateOf<String?>(null) }
+        data class ProfileCacheEntry(
+        val profile: AuthorProfile,
+        val posts: List<FeedViewPost>,
+        val cursor: String?,
+        val listState: LazyListState
+    )
+    var profileCache by remember { mutableStateOf<Map<String, ProfileCacheEntry>>(emptyMap()) }
     var threadParents by remember { mutableStateOf<List<PostView>>(emptyList()) }
     var threadReplies by remember { mutableStateOf<List<PostView>>(emptyList()) }
     var activeThreadRoot by remember { mutableStateOf<PostView?>(null) }
@@ -216,25 +223,51 @@ fun BskyApp() {
 
 
 
-    fun openProfile(s: SessionResponse, author: AuthorProfile, reset: Boolean = true) = scope.launch {
+        fun openProfile(s: SessionResponse, author: AuthorProfile, reset: Boolean = true, pushRoute: Boolean = true) = scope.launch {
         if (loading && !reset) return@launch
+        val key = author.did.ifBlank { author.handle }
+        val existing = profileCache[key]
+        if (pushRoute) {
+            if (existing != null && !reset) {
+                profileListState = existing.listState
+                profileData = existing.profile
+                profilePosts = existing.posts
+                profileCursor = existing.cursor
+                push(Route.Profile(existing.profile))
+                return@launch
+            }
+            val freshState = existing?.listState ?: LazyListState()
+            profileListState = freshState
+            profileData = existing?.profile ?: author
+            profilePosts = existing?.posts ?: emptyList()
+            profileCursor = existing?.cursor
+            push(Route.Profile(existing?.profile ?: author))
+        }
         loading = true
-        if (reset) {profileListState = LazyListState(); profileData = author; profilePosts = emptyList(); profileCursor = null; push(Route.Profile(author)) }
         try {
-            if (reset) {
-                profileData = client.get(base + "app.bsky.actor.getProfile") {
+            val loadedProf: AuthorProfile = if (reset) {
+                client.get(base + "app.bsky.actor.getProfile") {
                     header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("actor", author.handle)
                 }.body()
+            } else {
+                existing?.profile ?: author
             }
+            val currentCursor = if (reset) null else existing?.cursor
             val feedRes: TimelineResponse = client.get(base + "app.bsky.feed.getAuthorFeed") {
                 header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("actor", author.handle); parameter("filter", "posts_no_replies"); parameter("limit", 25)
-                if (!reset && profileCursor != null) parameter("cursor", profileCursor)
+                if (!reset && currentCursor != null) parameter("cursor", currentCursor)
             }.body()
-            profilePosts = if (reset) feedRes.feed else (profilePosts + feedRes.feed).distinctBy { it.post.uri }
+            val prevPosts = if (reset) emptyList() else (existing?.posts ?: emptyList())
+            val mergedPosts = if (reset) feedRes.feed else (prevPosts + feedRes.feed).distinctBy { it.post.uri }
+            val activeState = profileCache[key]?.listState ?: profileListState
+            profileData = loadedProf
+            profilePosts = mergedPosts
             profileCursor = feedRes.cursor
+            profileCache = profileCache + (key to ProfileCacheEntry(loadedProf, mergedPosts, feedRes.cursor, activeState))
         } catch (_: Exception) {}
         finally { loading = false }
     }
+
 
     fun openThread(s: SessionResponse, post: PostView, pushRoute: Boolean = true) = scope.launch {
              if (pushRoute) {
@@ -459,18 +492,22 @@ fun BskyApp() {
                                 onImageClick = {},
                                 onLikeClick = {}
                             )
-                            is Route.Profile -> ProfileScreen(
-                                prof = profileData ?: prevRoute.author,
-                                posts = profilePosts,
-                                loading = loading,
-                                hasMore = profileCursor != null,
-                                listState = profileListState,
-                                onBack = {},
-                                onLoadMore = {},
-                                onPostClick = {},
-                                onImageClick = {},
-                                onLikeClick = {}
-                            )
+                            is Route.Profile -> {
+    val entry = profileCache[prevRoute.author.did.ifBlank { prevRoute.author.handle }]
+    ProfileScreen(
+        prof = entry?.profile ?: prevRoute.author,
+        posts = entry?.posts ?: emptyList(),
+        loading = false,
+        hasMore = entry?.cursor != null,
+        listState = entry?.listState ?: profileListState,
+        onBack = {},
+        onLoadMore = {},
+        onPostClick = {},
+        onImageClick = {},
+        onLikeClick = {}
+    )
+}
+
                             is Route.Thread -> ThreadScreen(
                                 listState = threadListState,
                                 rootPost = prevRoute.post,
@@ -550,26 +587,28 @@ AnimatedContent(
                             
 
                         )
-                        is Route.Profile -> ProfileScreen(
-                            prof = profileData ?: r.author,
-                            posts = profilePosts,
-                            loading = loading,
-                            hasMore = profileCursor != null,
+                        is Route.Profile -> {
+    val entry = profileCache[r.author.did.ifBlank { r.author.handle }]
+    ProfileScreen(
+        prof = entry?.profile ?: r.author,
+        posts = entry?.posts ?: emptyList(),
+        loading = loading,
+        hasMore = entry?.cursor != null,
+        listState = entry?.listState ?: profileListState,
+        onBack = { pop() },
+        onLoadMore = { openProfile(active, r.author, reset = false, pushRoute = false) },
+        onRefresh = { openProfile(active, r.author, reset = true, pushRoute = false) },
+        onPostClick = { openThread(active, it) },
+        onImageClick = { push(Route.Image(it)) },
+        onLikeClick = { likePost(active, it) },
+        onQuoteClick = { openThread(active, it) },
+        myDid = active.did,
+        onFollowToggle = { toggleFollow(active, it) },
+        onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) },
+        onAuthorClick = { openProfile(active, it) }
+    )
+}
 
-                            listState = profileListState,
-                            onBack = { pop() },
-                            onLoadMore = { openProfile(active, r.author, false) },
-                            onRefresh = { openProfile(active, r.author, true) },
-                            onPostClick = { openThread(active, it) },
-                            onImageClick = { push(Route.Image(it)) },
-                            onLikeClick = { likePost(active, it) },
-                            onQuoteClick = { openThread(active, it) },
-                                 myDid = active.did,
-                        onFollowToggle = { toggleFollow(active, it) },
-                        onOpenFollows = { actor, tabIdx -> openFollows(active, actor, tabIdx) },
-                        onAuthorClick = { openProfile(active, it) }
-
-                        )
 
                         is Route.Thread -> ThreadScreen(
                             listState = threadListState,
