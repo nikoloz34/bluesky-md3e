@@ -55,7 +55,9 @@ fun ProfileScreen(
     onQuoteClick: (PostView) -> Unit = {},
         myDid: String = "",
     onFollowToggle: (AuthorProfile) -> Unit = {},
-    onOpenFollows: (AuthorProfile, Int) -> Unit = { _, _ -> }
+    onOpenFollows: (AuthorProfile, Int) -> Unit = { _, _ -> },
+    onAuthorClick: (AuthorProfile) -> Unit = {}
+
 
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -118,7 +120,17 @@ fun ProfileScreen(
                 }
                 itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
                     if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
-                    PostCard(item.post, onAuthorClick = {}, onPostClick = { onPostClick(item.post) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(item.post) }, onQuoteClick = onQuoteClick)
+                                PostCard(
+                post = item.post,
+                repostedBy = item.reason?.by,
+                onRepostAuthorClick = { item.reason?.by?.let { if (it.did != prof.did) onAuthorClick(it) } },
+                onAuthorClick = { if (item.post.author.did != prof.did) onAuthorClick(item.post.author) },
+                onPostClick = { onPostClick(item.post) },
+                onImageClick = onImageClick,
+                onLikeClick = { onLikeClick(item.post) },
+                onQuoteClick = onQuoteClick
+            )
+
                 }
             }
             StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
