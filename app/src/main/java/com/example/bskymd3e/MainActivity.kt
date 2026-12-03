@@ -242,6 +242,8 @@ fun BskyApp() {
             profilePosts = existing?.posts ?: emptyList()
             profileCursor = existing?.cursor
             push(Route.Profile(existing?.profile ?: author))
+              kotlinx.coroutines.delay(260)
+
         }
         loading = true
         try {
@@ -295,10 +297,19 @@ fun BskyApp() {
         val isUnliking = existingLikeUri != null
         val newCount = (post.likeCount + if (isUnliking) -1 else 1).coerceAtLeast(0)
         val optimisticUri = if (isUnliking) null else "pending"
+      fun syncCacheLike(uriToSet: String?) {
+          profileCache = profileCache.mapValues { (_, entry) ->
+              entry.copy(posts = entry.posts.map {
+                  if (it.post.uri != post.uri) it
+                  else it.copy(post = it.post.copy(likeCount = newCount, viewer = (it.post.viewer ?: ViewerState()).copy(like = uriToSet)))
+              })
+          }
+      }
 
         applyLikeAll(post.uri, newCount, optimisticUri, posts, profilePosts, threadParents, threadReplies, activeThreadRoot) { p, pp, tp, tr, atr ->
             posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; activeThreadRoot = atr
         }
+     syncCacheLike(optimisticUri)
 
         try {
             if (isUnliking) {
@@ -323,6 +334,8 @@ fun BskyApp() {
                 applyLikeAll(post.uri, newCount, res.uri, posts, profilePosts, threadParents, threadReplies, activeThreadRoot) { p, pp, tp, tr, atr ->
                     posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; activeThreadRoot = atr
                 }
+                                syncCacheLike(res.uri)
+
             }
         } catch (_: Exception) {}
     }
@@ -387,6 +400,13 @@ fun BskyApp() {
         followingList = followingList.map { updateAuthor(it) }
         activeThreadRoot = activeThreadRoot?.let { if (it.author.did == target.did) it.copy(author = updateAuthor(it.author)) else it }
         posts = posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = updateAuthor(it.post.author))) else it }
+             profileCache = profileCache.mapValues { (_, entry) ->
+         entry.copy(
+             profile = updateAuthor(entry.profile),
+             posts = entry.posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = updateAuthor(it.post.author))) else it }
+         )
+     }
+
 
         try {
             val finalUri: String? = if (isUnfollowing) {
@@ -413,6 +433,13 @@ fun BskyApp() {
             followersList = followersList.map { applyFinal(it) }
             followingList = followingList.map { applyFinal(it) }
             activeThreadRoot = activeThreadRoot?.let { if (it.author.did == target.did) it.copy(author = applyFinal(it.author)) else it }
+                        profileCache = profileCache.mapValues { (_, entry) ->
+                entry.copy(
+                    profile = applyFinal(entry.profile),
+                    posts = entry.posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = applyFinal(it.post.author))) else it }
+                )
+            }
+
             posts = posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = applyFinal(it.post.author))) else it }
         } catch (_: Exception) {}
     }
