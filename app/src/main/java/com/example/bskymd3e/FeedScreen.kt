@@ -112,7 +112,7 @@ fun FeedScreen(
     onRefresh = onRefresh,
     state = pullState,
     indicator = {
-        PullToRefreshDefaults.Indicator(
+        PullToRefreshDefaults.LoadingIndicator(
             state = pullState,
             isRefreshing = loading && posts.isNotEmpty(),
             modifier = Modifier
@@ -153,7 +153,8 @@ fun FeedScreen(
                     if (loading && posts.isNotEmpty()) {
                         item {
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                LoadingIndicator(modifier = Modifier.size(36.dp))
+
                             }
                         }
                     }
@@ -161,7 +162,7 @@ fun FeedScreen(
             }
 
             if (loading && posts.isEmpty()) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(48.dp))
             }
 
             StatusBarScrim(collapsed, Modifier.align(Alignment.TopCenter))
