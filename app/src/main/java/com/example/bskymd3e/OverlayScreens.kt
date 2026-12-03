@@ -70,7 +70,15 @@ fun ProfileScreen(
     myDid: String = "",
     onFollowToggle: (AuthorProfile) -> Unit = {},
     onOpenFollows: (AuthorProfile, Int) -> Unit = { _, _ -> },
-    onAuthorClick: (AuthorProfile) -> Unit = {}
+    onAuthorClick: (AuthorProfile) -> Unit = {},
+    onAuthorClick: (AuthorProfile) -> Unit = {},
+    onMentionClick: (String) -> Unit = {},
+    onHashtagClick: (String) -> Unit = {},
+    onQuoteClick = onQuoteClick,
+    onMentionClick = onMentionClick,
+    onHashtagClick = onHashtagClick
+
+
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val coroutineScope = rememberCoroutineScope()
@@ -150,7 +158,16 @@ fun ProfileScreen(
                                 }
                             }
 
-                            prof.description?.let { Text(it, modifier = Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium) }
+                                                        prof.description?.takeIf { it.isNotBlank() }?.let { bio ->
+                                RichBskyText(
+                                    text = bio,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(top = 10.dp),
+                                    onMentionClick = onMentionClick,
+                                    onHashtagClick = onHashtagClick
+                                )
+                            }
+
                         }
                     }
                     itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
@@ -216,7 +233,9 @@ fun ThreadScreen(
     onSendReply: (String) -> Unit,
     onQuoteClick: (PostView) -> Unit = {},
         myDid: String = "",
-    onFollowToggle: (AuthorProfile) -> Unit = {}
+    onFollowToggle: (AuthorProfile) -> Unit = {},
+    onMentionClick: (String) -> Unit = {},
+    onHashtagClick: (String) -> Unit = {}
 
 ) {
     var replyText by remember { mutableStateOf("") }
@@ -270,14 +289,16 @@ fun ThreadScreen(
                 }
                 item {
                     PostCard(rootPost, parentPost = null, onAuthorClick = { onAuthorClick(rootPost.author) }, onPostClick = {}, onImageClick = onImageClick, onLikeClick = { onLikeClick(rootPost) }, onQuoteClick = onQuoteClick,
-                    showFollowButton = rootPost.author.did.isNotBlank() && rootPost.author.did != myDid && rootPost.author.viewer?.following == null, onFollowClick = { onFollowToggle(rootPost.author) }
-
+                    showFollowButton = rootPost.author.did.isNotBlank() && rootPost.author.did != myDid && rootPost.author.viewer?.following == null, onFollowClick = { onFollowToggle(rootPost.author) },
+                   onMentionClick = onMentionClick,
+                   onHashtagClick = onHashtagClick
                              )
                 }
                 item { Text("Replies (${replies.size})", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) }
                 items(replies, key = { it.uri }) { rep ->
-                    PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = { onPostClick(rep) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) }, onQuoteClick = onQuoteClick)
-
+                    PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = { onPostClick(rep) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) }, onQuoteClick = onQuoteClick),
+                    onMentionClick = onMentionClick,
+                   onHashtagClick = onHashtagClick
                 }
             }
             StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
@@ -482,7 +503,10 @@ fun SearchScreen(
     onImageClick: (String) -> Unit,
     onLikeClick: (PostView) -> Unit,
     onQuoteClick: (PostView) -> Unit = {},
-    onFollowToggle: (AuthorProfile) -> Unit
+    onFollowToggle: (AuthorProfile) -> Unit,
+        onMentionClick: (String) -> Unit = {},
+        onHashtagClick: (String) -> Unit = {}
+
 ) {
     var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
@@ -603,7 +627,10 @@ fun SearchScreen(
                                 onPostClick = { onPostClick(post) },
                                 onImageClick = onImageClick,
                                 onLikeClick = { onLikeClick(post) },
-                                onQuoteClick = onQuoteClick
+                                onQuoteClick = onQuoteClick,
+                                onMentionClick = onMentionClick,
+                                onHashtagClick = onHashtagClick
+
                             )
                         }
                         if (loading && postResults.isNotEmpty()) {
