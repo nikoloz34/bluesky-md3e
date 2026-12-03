@@ -295,20 +295,80 @@ fun FollowsScreen(
                         }
                     )
                     PrimaryTabRow(
-                        selectedTabIndex = pagerState.currentPage,
-                        containerColor = Color.Transparent
-                    ) {
-                        Tab(
-                            selected = pagerState.currentPage == 0,
-                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
-                            text = { Text("Followers (${actor.followersCount})") }
-                        )
-                        Tab(
-                            selected = pagerState.currentPage == 1,
-                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
-                            text = { Text("Following (${actor.followsCount})") }
-                        )
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FollowsScreen(
+    actor: AuthorProfile,
+    initialTab: Int,
+    followers: List<AuthorProfile>,
+    following: List<AuthorProfile>,
+    followersListState: LazyListState = rememberLazyListState(),
+    followingListState: LazyListState = rememberLazyListState(),
+    loading: Boolean,
+    hasMoreFollowers: Boolean,
+    hasMoreFollowing: Boolean,
+    myDid: String,
+    onBack: () -> Unit,
+    onSelectTab: (Int) -> Unit,
+    onLoadMore: (Int) -> Unit,
+    onAuthorClick: (AuthorProfile) -> Unit,
+    onFollowToggle: (AuthorProfile) -> Unit
+) {
+    val pagerState = rememberPagerState(initialPage = initialTab, pageCount = { 2 })
+    val coroutineScope = rememberCoroutineScope()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val collapsed = scrollBehavior.state.collapsedFraction
+    val headerBg = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+
+    LaunchedEffect(pagerState.currentPage) {
+        onSelectTab(pagerState.currentPage)
+    }
+
+    Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(headerBg)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            ) {
+                TopAppBar(
+                    modifier = Modifier.graphicsLayer { alpha = 1f - collapsed },
+                    scrollBehavior = scrollBehavior,
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
+                    ),
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    title = {
+                        Column {
+                            Text(actor.displayName?.ifBlank { actor.handle } ?: actor.handle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("@${actor.handle}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
+                )
+                PrimaryTabRow(
+                    selectedTabIndex = pagerState.currentPage,
+                    containerColor = Color.Transparent
+                ) {
+                    Tab(
+                        selected = pagerState.currentPage == 0,
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
+                        text = { Text("Followers (${actor.followersCount})") }
+                    )
+                    Tab(
+                        selected = pagerState.currentPage == 1,
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
+                        text = { Text("Following (${actor.followsCount})") }
+                    )
                 }
             }
         }
@@ -323,7 +383,9 @@ fun FollowsScreen(
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 contentPadding = PaddingValues(
                     top = innerPadding.calculateTopPadding() + 8.dp,
                     bottom = innerPadding.calculateBottomPadding() + 24.dp,
@@ -377,6 +439,12 @@ fun FollowsScreen(
                             CircularProgressIndicator()
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
                 }
             }
         }
