@@ -66,6 +66,7 @@ fun FeedScreen(
     hasMore: Boolean,
     listState: LazyListState = rememberLazyListState(),
     onTabChange: (Int) -> Unit,
+    onSearchClick: () -> Unit = {},
     onLogout: () -> Unit,
     onLoadMore: () -> Unit,
     onRefresh: () -> Unit,
@@ -101,6 +102,7 @@ fun FeedScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onSearchClick) { Icon(Icons.Rounded.Search, "Search") }
                     IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Rounded.Logout, "Logout") }
                 }
             )
