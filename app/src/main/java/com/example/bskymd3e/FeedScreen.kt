@@ -115,7 +115,10 @@ fun FeedScreen(
                         onPostClick = { onPostClick(item.post) },
                         onImageClick = onImageClick,
                         onLikeClick = { onLikeClick(item.post) },
-                        onQuoteClick = onQuoteClick
+                        onQuoteClick = onQuoteClick,
+                        repostedBy = item.reason?.by,
+                        onRepostAuthorClick = { item.reason?.by?.let { onAuthorClick(it) } }
+
 
                     )
                 }
@@ -154,7 +157,10 @@ fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit, onQuoteClick: (PostView) -> Unit = {}, showFollowButton: Boolean = false, onFollowClick: () -> Unit = {}
+fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit, onQuoteClick: (PostView) -> Unit = {}, showFollowButton: Boolean = false, onFollowClick: () -> Unit = {},
+    repostedBy: AuthorProfile? = null,
+    onRepostAuthorClick: () -> Unit = {}
+
 ) {
 
     val uriHandler = LocalUriHandler.current
@@ -163,6 +169,32 @@ val haptic = LocalHapticFeedback.current
 val context = LocalContext.current
     ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().clickable { onPostClick() }) {
         Column(Modifier.padding(16.dp)) {
+                        if (repostedBy != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .clickable { onRepostAuthorClick() }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Repeat,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Reposted by ${repostedBy.displayName?.ifBlank { repostedBy.handle } ?: repostedBy.handle}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+                    
             if (parentPost != null) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
