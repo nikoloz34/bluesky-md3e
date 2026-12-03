@@ -291,11 +291,19 @@ fun ThreadScreen(
                              )
                 }
                 item { Text("Replies (${replies.size})", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) }
-                items(replies, key = { it.uri }) { rep ->
-                    PostCard(rep, onAuthorClick = { onAuthorClick(rep.author) }, onPostClick = { onPostClick(rep) }, onImageClick = onImageClick, onLikeClick = { onLikeClick(rep) }, onQuoteClick = onQuoteClick),
-                    onMentionClick = onMentionClick,
-                   onHashtagClick = onHashtagClick
-                }
+                                        items(replies, key = { it.uri }) { rep ->
+                            PostCard(
+                                post = rep,
+                                onAuthorClick = { onAuthorClick(rep.author) },
+                                onPostClick = { onPostClick(rep) },
+                                onImageClick = onImageClick,
+                                onLikeClick = { onLikeClick(rep) },
+                                onQuoteClick = onQuoteClick,
+                                onMentionClick = onMentionClick,
+                                onHashtagClick = onHashtagClick
+                            )
+                        }
+
             }
             StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
         }
