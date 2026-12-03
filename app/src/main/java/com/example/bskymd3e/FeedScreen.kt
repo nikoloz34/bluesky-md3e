@@ -52,6 +52,9 @@ import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import kotlinx.coroutines.launch
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+
 
 
 @kotlin.OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -78,6 +81,7 @@ fun FeedScreen(
     val barAlpha = (1f - collapsed) * 0.94f
     val barBg = MaterialTheme.colorScheme.background.copy(alpha = barAlpha)
     val coroutineScope = rememberCoroutineScope()
+    val pullState = rememberPullToRefreshState()
     val showScrollToTop by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 200 }
     }
@@ -104,10 +108,21 @@ fun FeedScreen(
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
             PullToRefreshBox(
-                isRefreshing = loading && posts.isNotEmpty(),
-                onRefresh = onRefresh,
-                modifier = Modifier.fillMaxSize()
-            ) {
+    isRefreshing = loading && posts.isNotEmpty(),
+    onRefresh = onRefresh,
+    state = pullState,
+    indicator = {
+        PullToRefreshDefaults.Indicator(
+            state = pullState,
+            isRefreshing = loading && posts.isNotEmpty(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = innerPadding.calculateTopPadding())
+        )
+    },
+    modifier = Modifier.fillMaxSize()
+) {
+
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
