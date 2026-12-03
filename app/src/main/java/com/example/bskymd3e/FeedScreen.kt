@@ -50,6 +50,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import kotlinx.coroutines.launch
+
 
 @kotlin.OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -116,26 +119,132 @@ fun FeedScreen(
                         onImageClick = onImageClick,
                         onLikeClick = { onLikeClick(item.post) },
                         onQuoteClick = onQuoteClick,
-                        repostedBy = item.reason?.by,
-                        onRepostAuthorClick = { item.reason?.by?.let { onAuthorClick(it) } }
+@kotlin.OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun FeedScreen(
+    tab: Int,
+    posts: List<FeedViewPost>,
+    loading: Boolean,
+    hasMore: Boolean,
+    listState: LazyListState = rememberLazyListState(),
+    onTabChange: (Int) -> Unit,
+    onLogout: () -> Unit,
+    onLoadMore: () -> Unit,
+    onRefresh: () -> Unit,
+    onCompose: () -> Unit,
+    onAuthorClick: (AuthorProfile) -> Unit,
+    onPostClick: (PostView) -> Unit,
+    onImageClick: (String) -> Unit,
+    onLikeClick: (PostView) -> Unit,
+    onQuoteClick: (PostView) -> Unit = {}
+) {
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val collapsed = scrollBehavior.state.collapsedFraction
+    val barAlpha = (1f - collapsed) * 0.94f
+    val barBg = MaterialTheme.colorScheme.background.copy(alpha = barAlpha)
+    val coroutineScope = rememberCoroutineScope()
+    val showScrollToTop by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 200 }
+    }
 
-
-                    )
+    Scaffold(
+        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            TopAppBar(
+                modifier = Modifier.background(barBg).graphicsLayer { alpha = 1f - collapsed },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                title = {
+                    SingleChoiceSegmentedButtonRow {
+                        SegmentedButton(selected = tab == 0, onClick = { onTabChange(0) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Following") }
+                        SegmentedButton(selected = tab == 1, onClick = { onTabChange(1) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Discover") }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Rounded.Logout, "Logout") }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Box(Modifier.fillMaxSize()) {
+            PullToRefreshBox(
+                isRefreshing = loading && posts.isNotEmpty(),
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                    contentPadding = PaddingValues(
+                        top = innerPadding.calculateTopPadding() + 4.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 96.dp,
+                        start = 12.dp,
+                        end = 12.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    itemsIndexed(posts, key = { idx, it -> "${idx}_${it.post.uri}" }) { idx, item ->
+                        if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
+                        PostCard(
+                            post = item.post,
+                            parentPost = item.reply?.parent,
+                            onAuthorClick = { onAuthorClick(item.post.author) },
+                            onPostClick = { onPostClick(item.post) },
+                            onImageClick = onImageClick,
+                            onLikeClick = { onLikeClick(item.post) },
+                            onQuoteClick = onQuoteClick,
+                            repostedBy = item.reason?.by,
+                            onRepostAuthorClick = { item.reason?.by?.let { onAuthorClick(it) } }
+                        )
+                    }
+                    if (loading && posts.isNotEmpty()) {
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                            }
+                        }
+                    }
                 }
             }
-            StatusBarScrim(collapsed, Modifier.align(Alignment.TopCenter))
-            HorizontalFloatingToolbar(
-                expanded = true,
-                modifier = Modifier
-    .align(Alignment.BottomCenter)
-    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-    .padding(bottom = 12.dp),
 
-                floatingActionButton = { FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onCompose) { Icon(Icons.Rounded.Edit, "Post") } }
-            ) { IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "Refresh") } }
+            if (loading && posts.isEmpty()) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            }
+
+            StatusBarScrim(collapsed, Modifier.align(Alignment.TopCenter))
+
+            if (showScrollToTop) {
+                SmallFloatingActionButton(
+                    onClick = { coroutineScope.launch { listState.animateScrollToItem(0) } },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .padding(start = 16.dp, bottom = 16.dp)
+                ) {
+                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Scroll to top")
+                }
+            }
+
+            FloatingActionButton(
+                onClick = onCompose,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    .padding(end = 16.dp, bottom = 16.dp)
+            ) {
+                Icon(Icons.Rounded.Edit, contentDescription = "Post")
+            }
         }
     }
 }
+
 
 @Composable
 fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
