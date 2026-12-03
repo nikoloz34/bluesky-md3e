@@ -86,11 +86,22 @@ fun ProfileScreen(
         }
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
-            PullToRefreshBox(
+                     PullToRefreshBox(
                 isRefreshing = loading && posts.isNotEmpty(),
                 onRefresh = onRefresh,
+                state = pullState,
+                indicator = {
+                    PullToRefreshDefaults.Indicator(
+                        state = pullState,
+                        isRefreshing = loading && posts.isNotEmpty(),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = innerPadding.calculateTopPadding())
+                    )
+                },
                 modifier = Modifier.fillMaxSize()
             ) {
+   
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize()
