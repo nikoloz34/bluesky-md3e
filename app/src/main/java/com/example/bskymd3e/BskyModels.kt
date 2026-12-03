@@ -65,7 +65,7 @@ import kotlinx.serialization.Serializable
     val viewer: ProfileViewerState? = null
 )
 
-@Serializable data class PostRecord(val text: String = "", val createdAt: String = "")
+@Serializable data class PostRecord(val text: String = "", val createdAt: String = "", val facets: List<Facet> = emptyList())
 @Serializable data class CreateRecordRequest<T>(val repo: String, val collection: String, val record: T)
 @Serializable data class NewPostRecord(val `$type`: String = "app.bsky.feed.post", val text: String, val createdAt: String, val reply: ReplyRef? = null)
 @Serializable data class ReplyRef(val root: StrongRef, val parent: StrongRef)
@@ -78,3 +78,13 @@ import kotlinx.serialization.Serializable
 @Serializable data class FollowersResponse(val followers: List<AuthorProfile> = emptyList(), val cursor: String? = null)
 @Serializable data class FollowsResponse(val follows: List<AuthorProfile> = emptyList(), val cursor: String? = null)
 @Serializable data class FeedReason(@kotlinx.serialization.SerialName("\$type") val type: String = "", val by: AuthorProfile? = null)
+@Serializable data class SearchPostsResponse(val posts: List<PostView> = emptyList(), val cursor: String? = null)
+@Serializable data class SearchActorsResponse(val actors: List<AuthorProfile> = emptyList(), val cursor: String? = null)
+@Serializable data class Facet(val index: ByteSlice, val features: List<FacetFeature> = emptyList())
+@Serializable data class ByteSlice(val byteStart: Int, val byteEnd: Int)
+@Serializable data class FacetFeature(
+    @kotlinx.serialization.SerialName("\$type") val type: String = "",
+    val did: String? = null,
+    val uri: String? = null,
+    val tag: String? = null
+)
