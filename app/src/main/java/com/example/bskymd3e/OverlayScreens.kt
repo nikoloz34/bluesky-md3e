@@ -42,6 +42,13 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 
 
 
@@ -458,5 +465,235 @@ fun FollowsScreen(
         }
     }
 }
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SearchScreen(
+    initialQuery: String = "",
+    postResults: List<PostView>,
+    actorResults: List<AuthorProfile>,
+    loading: Boolean,
+    hasMorePosts: Boolean,
+    hasMoreActors: Boolean,
+    myDid: String,
+    onBack: () -> Unit,
+    onSearch: (String, Int, Boolean) -> Unit,
+    onAuthorClick: (AuthorProfile) -> Unit,
+    onPostClick: (PostView) -> Unit,
+    onImageClick: (String) -> Unit,
+    onLikeClick: (PostView) -> Unit,
+    onQuoteClick: (PostView) -> Unit = {},
+    onFollowToggle: (AuthorProfile) -> Unit
+) {
+    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
+    val coroutineScope = rememberCoroutineScope()
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val postsListState = rememberLazyListState()
+    val actorsListState = rememberLazyListState()
+    val headerBg = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
 
+    val activeListState = if (pagerState.currentPage == 0) postsListState else actorsListState
+    val showScrollToTop by remember {
+        derivedStateOf { activeListState.firstVisibleItemIndex > 0 || activeListState.firstVisibleItemScrollOffset > 200 }
+    }
+
+    LaunchedEffect(initialQuery) {
+        if (initialQuery.isNotBlank()) {
+            onSearch(initialQuery.trim(), pagerState.currentPage, true)
+        } else {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(pagerState.currentPage) {
+        if (query.isNotBlank()) {
+            val emptyTab = (pagerState.currentPage == 0 && postResults.isEmpty()) ||
+                (pagerState.currentPage == 1 && actorResults.isEmpty())
+            if (emptyTab) onSearch(query.trim(), pagerState.currentPage, true)
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(headerBg)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        shape = CircleShape,
+                        placeholder = { Text("Search posts, people, #tags...") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { query = "" }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                                }
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            keyboard?.hide()
+                            if (query.isNotBlank()) onSearch(query.trim(), pagerState.currentPage, true)
+                        }),
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(focusRequester)
+                    )
+                }
+                PrimaryTabRow(
+                    selectedTabIndex = pagerState.currentPage,
+                    containerColor = Color.Transparent
+                ) {
+                    Tab(
+                        selected = pagerState.currentPage == 0,
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
+                        text = { Text("Posts") }
+                    )
+                    Tab(
+                        selected = pagerState.currentPage == 1,
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
+                        text = { Text("People") }
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(Modifier.fillMaxSize()) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                if (page == 0) {
+                    LazyColumn(
+                        state = postsListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        contentPadding = PaddingValues(
+                            top = innerPadding.calculateTopPadding() + 8.dp,
+                            bottom = innerPadding.calculateBottomPadding() + 88.dp,
+                            start = 12.dp,
+                            end = 12.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        itemsIndexed(postResults, key = { idx, p -> "sp_${idx}_${p.uri}" }) { idx, post ->
+                            if (idx >= postResults.size - 4 && hasMorePosts && !loading) {
+                                LaunchedEffect(idx) { onSearch(query.trim(), 0, false) }
+                            }
+                            PostCard(
+                                post = post,
+                                onAuthorClick = { onAuthorClick(post.author) },
+                                onPostClick = { onPostClick(post) },
+                                onImageClick = onImageClick,
+                                onLikeClick = { onLikeClick(post) },
+                                onQuoteClick = onQuoteClick
+                            )
+                        }
+                        if (loading && postResults.isNotEmpty()) {
+                            item {
+                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    LoadingIndicator(modifier = Modifier.size(36.dp))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        state = actorsListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        contentPadding = PaddingValues(
+                            top = innerPadding.calculateTopPadding() + 8.dp,
+                            bottom = innerPadding.calculateBottomPadding() + 88.dp,
+                            start = 12.dp,
+                            end = 12.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        itemsIndexed(actorResults, key = { idx, u -> "sa_${idx}_${u.did}" }) { idx, user ->
+                            if (idx >= actorResults.size - 4 && hasMoreActors && !loading) {
+                                LaunchedEffect(idx) { onSearch(query.trim(), 1, false) }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.fillMaxWidth().clickable { onAuthorClick(user) }
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(12.dp)
+                                ) {
+                                    AsyncImage(
+                                        model = user.avatar,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(44.dp).clip(CircleShape)
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(user.displayName?.ifBlank { user.handle } ?: user.handle, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("@${user.handle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        if (!user.description.isNullOrBlank()) {
+                                            Text(user.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                                        }
+                                    }
+                                    if (user.did.isNotBlank() && user.did != myDid) {
+                                        Spacer(Modifier.width(8.dp))
+                                        val isFollowing = user.viewer?.following != null
+if (isFollowing) {
+FilledTonalButton(onClick = { onFollowToggle(user) }) { Text("Following") }
+} else {
+Button(onClick = { onFollowToggle(user) }) { Text("+ Follow") }
+}
+}
+}
+}
+}
+if (loading && actorResults.isNotEmpty()) {
+item {
+Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+LoadingIndicator(modifier = Modifier.size(36.dp))
+}
+}
+}
+}
+}
+}
+if (loading && ((pagerState.currentPage == 0 && postResults.isEmpty()) || (pagerState.currentPage == 1 && actorResults.isEmpty()))) {
+LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(48.dp))
+}
+if (showScrollToTop) {
+SmallFloatingActionButton(
+onClick = { coroutineScope.launch { activeListState.animateScrollToItem(0) } },
+containerColor = MaterialTheme.colorScheme.secondaryContainer,
+contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+modifier = Modifier
+.align(Alignment.BottomStart)
+.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+.padding(start = 16.dp, bottom = 16.dp)
+) {
+Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Scroll to top")
+}
+}
+}
+}
+}
 
