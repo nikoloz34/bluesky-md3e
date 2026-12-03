@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class LoginRequest(val identifier: String, val password: String)
 @Serializable data class SessionResponse(val accessJwt: String, val did: String, val handle: String, val refreshJwt: String = "")
 @Serializable data class TimelineResponse(val feed: List<FeedViewPost> = emptyList(), val cursor: String? = null)
-@Serializable data class FeedViewPost(val post: PostView, val reply: ReplyContext? = null)
+@Serializable data class FeedViewPost(val post: PostView, val reply: ReplyContext? = null val reason: FeedReason? = null),
 @Serializable data class ReplyContext(val root: PostView? = null, val parent: PostView? = null)
 @Serializable data class ThreadResponse(val thread: ThreadNode? = null)
 @Serializable data class ThreadNode(val post: PostView? = null, val parent: ThreadNode? = null, val replies: List<ThreadNode> = emptyList())
@@ -77,3 +77,4 @@ import kotlinx.serialization.Serializable
 @Serializable data class FollowRecord(@kotlinx.serialization.SerialName("\$type") val type: String = "app.bsky.graph.follow", val subject: String, val createdAt: String)
 @Serializable data class FollowersResponse(val followers: List<AuthorProfile> = emptyList(), val cursor: String? = null)
 @Serializable data class FollowsResponse(val follows: List<AuthorProfile> = emptyList(), val cursor: String? = null)
+@Serializable data class FeedReason(@kotlinx.serialization.SerialName("\$type") val type: String = "", val by: AuthorProfile? = null)
