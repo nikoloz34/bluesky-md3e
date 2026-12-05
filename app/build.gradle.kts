@@ -9,7 +9,8 @@ plugins {
 android {
     namespace = "com.example.bskymd3e"
     compileSdk = 37
-    minorApiLevel = 1
+    compileSdkMinor = 1
+
     defaultConfig {
         applicationId = "com.example.bskymd3e"
         minSdk = 30
@@ -53,7 +54,7 @@ kotlin {
     }
 }
 
-val generateManifest by tasks.registering {
+val generateManifest = tasks.register("generateManifest") {
     doLast {
         val ns = "http" + "://https://android.com"
         val f = file("src/main/AndroidManifest.xml")
