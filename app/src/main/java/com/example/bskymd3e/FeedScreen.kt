@@ -92,14 +92,12 @@ fun FeedScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 200 }
     }
 
-    Scaffold(
-        modifier = Modifier
     .background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f))
     .graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
 
         topBar = {
             TopAppBar(
-                modifier = Modifier.background(barBg).graphicsLayer { alpha = 1f - collapsed },
+                modifier = Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f)).graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -424,7 +422,8 @@ val context = LocalContext.current
             }
 
 
-            val activeEmbed?.images?.firstOrNull()?.let { img ->
+            val activeEmbed = post.embed?.media ?: post.embed
+            activeEmbed?.images?.firstOrNull()?.let { img ->
                 Spacer(Modifier.height(10.dp))
                 val ratio = remember(img.aspectRatio) {
                     val ar = img.aspectRatio
@@ -589,6 +588,9 @@ val context = LocalContext.current
                         }
                     }
 
+                }
+            }
+        }
 
 
             Spacer(Modifier.height(10.dp))
