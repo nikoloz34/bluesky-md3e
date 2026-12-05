@@ -140,8 +140,6 @@ fun BskyApp() {
     var posts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
     var cursor by remember { mutableStateOf<String?>(null) }
     var composing by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf("") }
-
     var backStack by remember { mutableStateOf<List<Route>>(listOf(Route.Feed)) }
     var goingBack by remember { mutableStateOf(false) }
     var backProgress by remember { mutableFloatStateOf(0f) }
