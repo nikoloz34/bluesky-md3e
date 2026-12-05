@@ -9,7 +9,7 @@ plugins {
 android {
     namespace = "com.example.bskymd3e"
     compileSdk = 37
-
+    minorApiLevel = 1
     defaultConfig {
         applicationId = "com.example.bskymd3e"
         minSdk = 30
