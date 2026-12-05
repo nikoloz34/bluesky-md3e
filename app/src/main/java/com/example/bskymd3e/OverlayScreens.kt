@@ -166,8 +166,12 @@ fun ProfileScreen(
 
                         }
                     }
-                    itemsIndexed(posts, key = { _, it -> it.post.uri }) { idx, item ->
-                        if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
+                    itemsIndexed(posts, key = { _, it -> it.post.uri }, contentType = { _, _ -> "post" }) { idx, item ->
+                        
+                        if (idx >= posts.size - 4 && hasMore && !loading) {
+                        LaunchedEffect(idx) { onLoadMore() }
+}
+
                         PostCard(
                             post = item.post,
                             repostedBy = item.reason?.by,
@@ -195,7 +199,7 @@ fun ProfileScreen(
 
             }
 
-            StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
+            StatusBarScrim(scrollBehavior, Modifier.align(Alignment.TopCenter))
 
             if (showScrollToTop) {
                 SmallFloatingActionButton(
@@ -305,7 +309,8 @@ fun ThreadScreen(
                         }
 
             }
-            StatusBarScrim(scrollBehavior.state.collapsedFraction, Modifier.align(Alignment.TopCenter))
+            StatusBarScrim(scrollBehavior, Modifier.align(Alignment.TopCenter))
+
         }
     }
 }
