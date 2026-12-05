@@ -34,6 +34,8 @@ import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.Instant
 import io.ktor.client.plugins.HttpTimeout
@@ -203,12 +205,15 @@ fun BskyApp() {
         loading = true; error = null
         try {
             val endpoint = if (feedTab == 0) "app.bsky.feed.getTimeline" else "app.bsky.feed.getFeed"
-            val res: TimelineResponse = client.get(base + endpoint) {
-                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
-                if (feedTab == 1) parameter("feed", "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot")
-                parameter("limit", 25)
-                if (!reset && cursor != null) parameter("cursor", cursor)
-            }.body()
+                val res: TimelineResponse = withContext(Dispatchers.IO) {
+                client.get(base + endpoint) {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                    if (feedTab == 1) parameter("feed", "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot")
+                    parameter("limit", 25)
+                    if (!reset && cursor != null) parameter("cursor", cursor)
+                }.body()
+            }
+
             posts = if (reset) res.feed else (posts + res.feed)
             cursor = res.cursor
             loading = false
@@ -251,27 +256,34 @@ fun BskyApp() {
         }
         loading = true
         try {
-            val loadedProf: AuthorProfile = if (reset) {
-                client.get(base + "app.bsky.actor.getProfile") {
-                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("actor", author.handle.ifBlank { author.did })
-
+                val (loadedProf, feedRes) = withContext(Dispatchers.IO) {
+                val prof: AuthorProfile = if (reset) {
+                    client.get(base + "app.bsky.actor.getProfile") {
+                        header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                        parameter("actor", author.handle.ifBlank { author.did })
+                    }.body()
+                } else {
+                    existing?.profile ?: author
+                }
+                val currentCursor = if (reset) null else existing?.cursor
+                val feed: TimelineResponse = client.get(base + "app.bsky.feed.getAuthorFeed") {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                    parameter("actor", author.handle.ifBlank { author.did })
+                    parameter("filter", "posts_no_replies")
+                    parameter("limit", 25)
+                    if (!reset && currentCursor != null) parameter("cursor", currentCursor)
                 }.body()
-            } else {
-                existing?.profile ?: author
+                prof to feed
             }
-            val currentCursor = if (reset) null else existing?.cursor
-            val feedRes: TimelineResponse = client.get(base + "app.bsky.feed.getAuthorFeed") {
-                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("actor", author.handle.ifBlank { author.did })
-; parameter("filter", "posts_no_replies"); parameter("limit", 25)
-                if (!reset && currentCursor != null) parameter("cursor", currentCursor)
-            }.body()
             val prevPosts = if (reset) emptyList() else (existing?.posts ?: emptyList())
             val mergedPosts = if (reset) feedRes.feed else (prevPosts + feedRes.feed).distinctBy { it.post.uri }
             val activeState = profileCache[key]?.listState ?: profileListState
             profileData = loadedProf
             profilePosts = mergedPosts
             profileCursor = feedRes.cursor
-            profileCache = profileCache + (key to ProfileCacheEntry(loadedProf, mergedPosts, feedRes.cursor, activeState))
+            val nextCache = profileCache + (key to ProfileCacheEntry(loadedProf, mergedPosts, feedRes.cursor, activeState))
+            profileCache = if (nextCache.size > 15) nextCache.toList().takeLast(15).toMap() else nextCache
+
         } catch (_: Exception) {}
         finally { loading = false }
     }
@@ -287,9 +299,12 @@ fun BskyApp() {
         push(Route.Thread(post))
              }
         try {
-            val res: ThreadResponse = client.get(base + "app.bsky.feed.getPostThread") {
-                header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("uri", post.uri); parameter("depth", 2); parameter("parentHeight", 10)
-            }.body()
+                val res: ThreadResponse = withContext(Dispatchers.IO) {
+                client.get(base + "app.bsky.feed.getPostThread") {
+                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}"); parameter("uri", post.uri); parameter("depth", 2); parameter("parentHeight", 10)
+                }.body()
+            }
+
             val chain = mutableListOf<PostView>()
             var cur = res.thread?.parent
             while (cur?.post != null) { chain.add(0, cur.post); cur = cur.parent }
@@ -386,26 +401,30 @@ fun BskyApp() {
         loadFollowsTab(s, actor.did, 0, true)
         loadFollowsTab(s, actor.did, 1, true)
     }
-    fun runSearch(s: SessionResponse, q: String, tabIdx: Int, reset: Boolean = true) = scope.launch {
+        fun runSearch(s: SessionResponse, q: String, tabIdx: Int, reset: Boolean = true) = scope.launch {
         if (q.isBlank() || (loading && !reset)) return@launch
         loading = true
         try {
             if (tabIdx == 0) {
-                val res: SearchPostsResponse = client.get(base + "app.bsky.feed.searchPosts") {
-                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
-                    parameter("q", q)
-                    parameter("limit", 25)
-                    if (!reset && searchPostsCursor != null) parameter("cursor", searchPostsCursor)
-                }.body()
+                val res: SearchPostsResponse = withContext(Dispatchers.IO) {
+                    client.get(base + "app.bsky.feed.searchPosts") {
+                        header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                        parameter("q", q)
+                        parameter("limit", 25)
+                        if (!reset && searchPostsCursor != null) parameter("cursor", searchPostsCursor)
+                    }.body()
+                }
                 searchPosts = if (reset) res.posts else (searchPosts + res.posts).distinctBy { it.uri }
                 searchPostsCursor = res.cursor
             } else {
-                val res: SearchActorsResponse = client.get(base + "app.bsky.actor.searchActors") {
-                    header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
-                    parameter("q", q)
-                    parameter("limit", 25)
-                    if (!reset && searchActorsCursor != null) parameter("cursor", searchActorsCursor)
-                }.body()
+                val res: SearchActorsResponse = withContext(Dispatchers.IO) {
+                    client.get(base + "app.bsky.actor.searchActors") {
+                        header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
+                        parameter("q", q)
+                        parameter("limit", 25)
+                        if (!reset && searchActorsCursor != null) parameter("cursor", searchActorsCursor)
+                    }.body()
+                }
                 searchActors = if (reset) res.actors else (searchActors + res.actors).distinctBy { it.did }
                 searchActorsCursor = res.cursor
             }
@@ -414,6 +433,7 @@ fun BskyApp() {
             loading = false
         }
     }
+
 
     fun openSearch(initialQuery: String = "") {
         searchPosts = emptyList()
