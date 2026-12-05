@@ -101,9 +101,6 @@ fun FeedScreen(
             .graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
 
 
-        topBar = {
-            TopAppBar(
-                modifier = Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f)).graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
