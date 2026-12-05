@@ -56,32 +56,36 @@ kotlin {
 
 val generateManifest = tasks.register("generateManifest") {
     doLast {
-        val ns = "http" + "://https://android.com"
         val f = file("src/main/AndroidManifest.xml")
         f.parentFile.mkdirs()
         f.writeText(
-            """
-            <?xml version="1.0" encoding="utf-8"?>
-            <manifest xmlns:android="$ns">
-                <uses-permission android:name="android.permission.INTERNET" />
-                <application
-                    android:allowBackup="true"
-                    android:label="Bsky MD3E"
-                    android:supportsRtl="true"
-                    android:enableOnBackInvokedCallback="true"
-                    android:theme="@android:style/Theme.Material.NoActionBar">
-                    <activity
-                        android:name=".MainActivity"
-                        android:exported="true"
-                        android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|fontScale|keyboard|keyboardHidden"
-                        android:windowSoftInputMode="adjustResize">
-                        <intent-filter>
-                            <action android:name="android.intent.action.MAIN" />
-                            <category android:name="android.intent.category.LAUNCHER" />
-                        </intent-filter>
-                    </activity>
-                </application>
-            </manifest>
+            listOf(
+                """<?xml version="1.0" encoding="utf-8"?>""",
+                """<manifest xmlns:android="http://android.com">""",
+                """    <uses-permission android:name="android.permission.INTERNET" />""",
+                """    <application""",
+                """        android:allowBackup="true"""",
+                """        android:label="Bsky MD3E"""",
+                """        android:supportsRtl="true"""",
+                """        android:enableOnBackInvokedCallback="true"""",
+                """        android:theme="@android:style/Theme.Material.NoActionBar">""",
+                """        <activity""",
+                """            android:name=".MainActivity"""",
+                """            android:exported="true"""",
+                """            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|fontScale|keyboard|keyboardHidden"""",
+                """            android:windowSoftInputMode="adjustResize">""",
+                """            <intent-filter>""",
+                """                <action android:name="android.intent.action.MAIN" />""",
+                """                <category android:name="android.intent.category.LAUNCHER" />""",
+                """            </intent-filter>""",
+                """        </activity>""",
+                """    </application>""",
+                """</manifest>"""
+            ).joinToString("\n")
+        )
+    }
+}
+
             """.trimIndent()
         )
     }
