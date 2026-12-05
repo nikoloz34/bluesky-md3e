@@ -86,9 +86,6 @@ fun FeedScreen(
 
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val collapsed = scrollBehavior.state.collapsedFraction
-    val barAlpha = (1f - collapsed) * 0.94f
-    val barBg = MaterialTheme.colorScheme.background.copy(alpha = barAlpha)
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
     val showScrollToTop by remember {
@@ -96,7 +93,10 @@ fun FeedScreen(
     }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier
+    .background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f))
+    .graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
+
         topBar = {
             TopAppBar(
                 modifier = Modifier.background(barBg).graphicsLayer { alpha = 1f - collapsed },
@@ -146,8 +146,12 @@ fun FeedScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    itemsIndexed(posts, key = { idx, it -> "${idx}_${it.post.uri}" }) { idx, item ->
-                        if (idx >= posts.size - 4 && hasMore && !loading) onLoadMore()
+                    itemsIndexed(posts, key = { idx, it -> "${idx}_${it.post.uri}" }, contentType = { _, _ -> "post" }) { idx, item ->
+
+                        if (idx >= posts.size - 4 && hasMore && !loading) {
+                        LaunchedEffect(idx) { onLoadMore() }
+                        }
+
                         PostCard(
                             post = item.post,
                             parentPost = item.reply?.parent,
@@ -178,7 +182,7 @@ fun FeedScreen(
                 LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(48.dp))
             }
 
-            StatusBarScrim(collapsed, Modifier.align(Alignment.TopCenter))
+            StatusBarScrim(scrollBehavior, Modifier.align(Alignment.TopCenter))
 
             if (showScrollToTop) {
                 SmallFloatingActionButton(
@@ -210,9 +214,10 @@ fun FeedScreen(
 }
 
 
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
-    val alpha = collapsedFraction * 0.92f
+fun StatusBarScrim(scrollBehavior: TopAppBarScrollBehavior, modifier: Modifier = Modifier) {
+    val alpha = scrollBehavior.state.collapsedFraction * 0.92f
     if (alpha > 0.01f) {
         val bg = MaterialTheme.colorScheme.background
         val topH = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp
@@ -224,6 +229,7 @@ fun StatusBarScrim(collapsedFraction: Float, modifier: Modifier = Modifier) {
         )
     }
 }
+
 @Composable
 fun RichBskyText(
     text: String,
@@ -418,16 +424,30 @@ val context = LocalContext.current
             }
 
 
-            val activeEmbed = post.embed?.media ?: post.embed
-            activeEmbed?.images?.firstOrNull()?.let { img ->
+            val activeEmbed?.images?.firstOrNull()?.let { img ->
                 Spacer(Modifier.height(10.dp))
-                AsyncImage(
-                    model = img.thumb,
-                    contentDescription = img.alt,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp)).clickable { onImageClick(img.fullsize.ifBlank { img.thumb }) }
-                )
+                val ratio = remember(img.aspectRatio) {
+                    val ar = img.aspectRatio
+                    if (ar != null && ar.width > 0 && ar.height > 0) (ar.width.toFloat() / ar.height.toFloat()).coerceIn(0.75f, 2.2f)
+                    else 1.5f
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(ratio)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .clickable { onImageClick(img.fullsize.ifBlank { img.thumb }) }
+                ) {
+                    AsyncImage(
+                        model = img.thumb,
+                        contentDescription = img.alt,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
+
             activeEmbed?.playlist?.let { hlsUrl ->
                 Spacer(Modifier.height(10.dp))
                 InlineVideoPlayer(playlistUrl = hlsUrl, thumbnailUrl = activeEmbed.thumbnail)
@@ -463,17 +483,19 @@ val context = LocalContext.current
                             )
                     ) {
 
-                        Column {
-                            if (ext.thumb != null) {
+                                Column {
+                                if (ext.thumb != null) {
                                 AsyncImage(
                                     model = ext.thumb,
                                     contentDescription = ext.title,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(max = 200.dp)
+                                        .height(170.dp)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                                 )
                             }
+
                             Column(Modifier.padding(12.dp)) {
                                 if (domain.isNotBlank()) {
                                     Text(
@@ -551,16 +573,22 @@ val context = LocalContext.current
 
                     val qImg = quoted.embeds.firstOrNull()?.let { it.media ?: it }?.images?.firstOrNull()?.thumb
                     if (qImg != null) {
-                        AsyncImage(
-                            model = qImg,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp).clip(RoundedCornerShape(12.dp))
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        ) {
+                            AsyncImage(
+                                model = qImg,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
-                }
-            }
-        }
+
 
 
             Spacer(Modifier.height(10.dp))
