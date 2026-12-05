@@ -52,7 +52,8 @@ import kotlinx.serialization.Serializable
 
 
 @Serializable data class ExternalEmbed(val uri: String = "", val title: String = "", val thumb: String? = null)
-@Serializable data class EmbedImage(val thumb: String = "", val fullsize: String = "", val alt: String = "")
+@Serializable data class AspectRatio(val width: Int = 0, val height: Int = 0)
+@Serializable data class EmbedImage(val thumb: String = "", val fullsize: String = "", val alt: String = "", val aspectRatio: AspectRatio? = null)
 
 @Serializable data class AuthorProfile(
     val did: String = "",
