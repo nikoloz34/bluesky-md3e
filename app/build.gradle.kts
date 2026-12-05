@@ -86,10 +86,6 @@ val generateManifest = tasks.register("generateManifest") {
     }
 }
 
-            """.trimIndent()
-        )
-    }
-}
 
 tasks.matching { it.name == "preBuild" }.configureEach {
     dependsOn(generateManifest)
