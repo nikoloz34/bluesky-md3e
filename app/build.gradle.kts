@@ -61,7 +61,8 @@ val generateManifest = tasks.register("generateManifest") {
         f.writeText(
             listOf(
                 """<?xml version="1.0" encoding="utf-8"?>""",
-                """<manifest xmlns:android="http://android.com">""",
+                "<manifest xmlns:android=\"http://schemas." + "https://android.com\">",
+
                 """    <uses-permission android:name="android.permission.INTERNET" />""",
                 """    <application""",
                 """        android:allowBackup="true"""",
