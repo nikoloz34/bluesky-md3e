@@ -92,8 +92,14 @@ fun FeedScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 200 }
     }
 
-    .background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f))
-    .graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
+        Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            TopAppBar(
+            modifier = Modifier
+            .background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f))
+            .graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
+
 
         topBar = {
             TopAppBar(
