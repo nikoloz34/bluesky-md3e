@@ -295,24 +295,7 @@ fun ProfileScreen(
                 title = {
                     Column(Modifier.graphicsLayer { alpha = topBarSolidFraction }) {
                         Text(
-                            prof.displayName?.ifBlank { prof.handle } ?: prof.handle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            "@${prof.handle}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
+
         Box(Modifier.fillMaxSize()) {
             PullToRefreshBox(
                 isRefreshing = loading && posts.isNotEmpty(),
@@ -403,7 +386,7 @@ fun ProfileScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-@${prof.handle}",
+"@${prof.handle}",
 style = MaterialTheme.typography.bodyMedium,
 color = MaterialTheme.colorScheme.onSurfaceVariant
 )
@@ -465,7 +448,7 @@ text = { Text(title, fontWeight = if (selectedTab == index) FontWeight.Bold else
 }
 }
 }
-itemsIndexed(posts, key = { , it -> "${selectedTab}${it.post.uri}" }, contentType = { _, _ -> "post" }) { idx, item ->
+itemsIndexed(posts, key = { _, it -> "${selectedTab}_${it.post.uri}" }, contentType = { _, _ -> "post" }) { idx, item ->
 if (idx >= posts.size - 4 && hasMore && !loading) {
 LaunchedEffect(idx, selectedTab) { onLoadMore() }
 }
@@ -496,6 +479,18 @@ LoadingIndicator(modifier = Modifier.size(36.dp))
 if (loading && posts.isEmpty()) {
 LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(48.dp))
 }
+            val scrimAlpha = (1f - topBarSolidFraction) * 0.55f
+            if (scrimAlpha > 0.01f) {
+                val topH = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(topH)
+                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = scrimAlpha), Color.Transparent)))
+                )
+            }
+
 if (showScrollToTop) {
 SmallFloatingActionButton(
 onClick = { coroutineScope.launch { listState.animateScrollToItem(0) } },
