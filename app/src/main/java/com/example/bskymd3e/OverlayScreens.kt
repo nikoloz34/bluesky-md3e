@@ -259,44 +259,7 @@ fun ProfileScreen(
     val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
 
     val topBarSolidFraction by remember {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / 240f).coerceIn(0f, 1f)
-        }
-    }
-    val showScrollToTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 300 }
-    }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            val barBg = MaterialTheme.colorScheme.surface.copy(alpha = topBarSolidFraction * 0.96f)
-            TopAppBar(
-                modifier = Modifier.background(barBg),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent
-                ),
-                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .padding(start = 4.dp)
-                            .background(
-                                MaterialTheme.colorScheme.surface.copy(alpha = (1f - topBarSolidFraction) * 0.65f),
-                                CircleShape
-                            )
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
-                    }
-                },
-                title = {
-                    Column(Modifier.graphicsLayer { alpha = topBarSolidFraction }) {
-                        Text(
-
-        Box(Modifier.fillMaxSize()) {
             PullToRefreshBox(
                 isRefreshing = loading && posts.isNotEmpty(),
                 onRefresh = onRefresh,
