@@ -53,6 +53,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.rounded.Person
 import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -104,6 +108,50 @@ fun ProfileScreen(
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
     val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
+        val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var tabSlideOffset by remember { mutableFloatStateOf(0f) }
+    val animOffsetX by animateFloatAsState(
+        targetValue = dragOffsetX + tabSlideOffset,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
+        finishedListener = { if (tabSlideOffset != 0f) tabSlideOffset = 0f },
+        label = "tabSlide"
+    )
+    val topBarSolidFraction by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / 240f).coerceIn(0f, 1f)
+        }
+    }
+    val showScrollToTop by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 300 }
+    }
+    val view = LocalView.current
+    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val useLightStatusIcons = !darkTheme && topBarSolidFraction < 0.55f
+
+    val activity = remember(view) { view.context.findActivity() as? ComponentActivity }
+    SideEffect {
+        activity?.enableEdgeToEdge(
+            statusBarStyle = if (useLightStatusIcons) {
+                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            }
+        )
+    }
+    DisposableEffect(activity, darkTheme) {
+        onDispose {
+            activity?.enableEdgeToEdge(
+                statusBarStyle = if (darkTheme) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                }
+            )
+        }
+    }
+
     val topBarSolidFraction by remember {
         derivedStateOf {
             if (listState.firstVisibleItemIndex > 0) 1f
@@ -178,24 +226,35 @@ DisposableEffect(activity, darkTheme) {
      ) {
 
                                
-                               LazyColumn(
-                    state = listState,
+                                                   state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                         .pointerInput(selectedTab) {
-                            var totalDx = 0f
                             detectHorizontalDragGestures(
-                                onDragStart = { totalDx = 0f },
-                                onHorizontalDrag = { _, dragAmount -> totalDx += dragAmount },
+                                onDragStart = { dragOffsetX = 0f },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    dragOffsetX = (dragOffsetX + dragAmount * 0.55f).coerceIn(-180f, 180f)
+                                },
                                 onDragEnd = {
-                                    if (totalDx < -110f && selectedTab < tabs.lastIndex) onSelectTab(selectedTab + 1)
-                                    else if (totalDx > 110f && selectedTab > 0) onSelectTab(selectedTab - 1)
-                                }
+                                    when {
+                                        dragOffsetX < -55f && selectedTab < tabs.lastIndex -> {
+                                            tabSlideOffset = 140f
+                                            onSelectTab(selectedTab + 1)
+                                        }
+                                        dragOffsetX > 55f && selectedTab > 0 -> {
+                                            tabSlideOffset = -140f
+                                            onSelectTab(selectedTab - 1)
+                                        }
+                                    }
+                                    dragOffsetX = 0f
+                                },
+                                onDragCancel = { dragOffsetX = 0f }
                             )
                         },
                     contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
+
 
                     item(key = "profile_header") {
                         Column(Modifier.fillMaxWidth()) {
@@ -320,7 +379,13 @@ containerColor = Color.Transparent
 tabs.forEachIndexed { index, title ->
 Tab(
 selected = selectedTab == index,
-onClick = { onSelectTab(index) },
+onClick = {
+    if (index != selectedTab) {
+        tabSlideOffset = if (index > selectedTab) 140f else -140f
+        onSelectTab(index)
+    }
+},
+
 text = { Text(title, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium) }
 )
 }
@@ -331,7 +396,8 @@ itemsIndexed(posts, key = { _, it -> "${selectedTab}_${it.post.uri}" }, contentT
 if (idx >= posts.size - 4 && hasMore && !loading) {
 LaunchedEffect(idx, selectedTab) { onLoadMore() }
 }
-Box(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
+Box(Modifier.padding(horizontal = 12.dp, vertical = 5.dp).graphicsLayer { translationX = animOffsetX }) {
+
 PostCard(
 post = item.post,
 repostedBy = item.reason?.by,
