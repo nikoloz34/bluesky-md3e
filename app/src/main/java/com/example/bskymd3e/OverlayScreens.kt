@@ -57,11 +57,16 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import java.util.Locale
+
 
 
 private fun formatStatCount(n: Int): String = when {
-    n >= 1_000_000 -> String.format("%.1fM", n / 1_000_000.0).removeSuffix(".0M") + "M"
-    n >= 10_000 -> String.format("%.1fK", n / 1_000.0).removeSuffix(".0K") + "K"
+    n >= 1_000_000 -> String.format(Locale.US, "%.1fM", n / 1_000_000.0).removeSuffix(".0M").removeSuffix("M") + "M"
+    n >= 10_000 -> String.format(Locale.US, "%.1fK", n / 1_000.0).removeSuffix(".0K").removeSuffix("K") + "K"
     else -> n.toString()
 }
 
@@ -103,7 +108,7 @@ fun ProfileScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 300 }
     }
     val view = LocalView.current
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val useLightStatusIcons = !darkTheme && topBarSolidFraction < 0.55f
 
     DisposableEffect(view, useLightStatusIcons, darkTheme) {
@@ -117,7 +122,7 @@ fun ProfileScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                modifier = Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = topBarSolidFraction * 0.96f)),
+                modifier = Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = topBarSolidFraction * 0.86f)),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 navigationIcon = {
