@@ -163,7 +163,6 @@ fun BskyApp() {
         val listState: LazyListState
     )
 
-    )
     var profileCache by remember { mutableStateOf<Map<String, ProfileCacheEntry>>(emptyMap()) }
     var threadParents by remember { mutableStateOf<List<PostView>>(emptyList()) }
     var threadReplies by remember { mutableStateOf<List<PostView>>(emptyList()) }
@@ -171,7 +170,7 @@ fun BskyApp() {
     var wasGestureBack by remember { mutableStateOf(false) }
     var followersList by remember { mutableStateOf<List<AuthorProfile>>(emptyList()) }
     var followingList by remember { mutableStateOf<List<AuthorProfile>>(emptyList()) }
-        var searchPosts by remember { mutableStateOf<List<PostView>>(emptyList()) }
+    var searchPosts by remember { mutableStateOf<List<PostView>>(emptyList()) }
     var searchActors by remember { mutableStateOf<List<AuthorProfile>>(emptyList()) }
     var searchPostsCursor by remember { mutableStateOf<String?>(null) }
     var searchActorsCursor by remember { mutableStateOf<String?>(null) }
@@ -736,18 +735,22 @@ AnimatedContent(
                         
 
                         )
-                        is Route.Profile -> {
-    val entry = profileCache[r.author.did.ifBlank { r.author.handle }]
-                            
-    ProfileScreen(
-        prof = entry?.profile ?: r.author,
-        posts = entry?.posts ?: emptyList(),
-        loading = loading,
-        hasMore = entry?.cursor != null,
-        listState = entry?.listState ?: profileListState,
-        onBack = { pop() },
-        onLoadMore = { openProfile(active, r.author, reset = false, pushRoute = false) },
-        onRefresh = { openProfile(active, r.author, reset = true, pushRoute = false) },
+                                                is Route.Profile -> {
+                            val entry = profileCache[r.author.did.ifBlank { r.author.handle }]
+                            val activeTab = entry?.selectedTab ?: 0
+                            val tabData = entry?.tabs?.get(activeTab)
+                            ProfileScreen(
+                                prof = entry?.profile ?: r.author,
+                                posts = tabData?.posts ?: emptyList(),
+                                selectedTab = activeTab,
+                                onSelectTab = { newTab -> openProfile(active, r.author, reset = true, pushRoute = false, tabIdx = newTab) },
+                                loading = loading,
+                                hasMore = tabData?.cursor != null,
+                                listState = entry?.listState ?: profileListState,
+                                onBack = { pop() },
+                                onLoadMore = { openProfile(active, r.author, reset = false, pushRoute = false, tabIdx = activeTab) },
+                                onRefresh = { openProfile(active, r.author, reset = true, pushRoute = false, tabIdx = activeTab) },
+
         onPostClick = { openThread(active, it) },
         onImageClick = { push(Route.Image(it)) },
         onLikeClick = { likePost(active, it) },
