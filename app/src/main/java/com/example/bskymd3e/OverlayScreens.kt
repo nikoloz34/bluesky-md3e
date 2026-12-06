@@ -117,11 +117,6 @@ LaunchedEffect(pagerState.settledPage) {
     if (pagerState.settledPage != selectedTab) onSelectTab(pagerState.settledPage)
 }
 
-        targetValue = dragOffsetX + tabSlideOffset,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
-        finishedListener = { if (tabSlideOffset != 0f) tabSlideOffset = 0f },
-        label = "tabSlide"
-    )
     val topBarSolidFraction by remember {
         derivedStateOf {
             if (listState.firstVisibleItemIndex > 0) 1f
@@ -203,13 +198,15 @@ LaunchedEffect(pagerState.settledPage) {
          modifier = Modifier.fillMaxSize()
      ) {
 
-                                             LazyColumn(
-
-                                                   state = listState,
+                                    LazyColumn(         
+                                
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                        .pointerInput(selectedTab) {
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                    contentPadding = PaddingValues(bottom = 88.dp)
+                ) {
+
                             detectHorizontalDragGestures(
                                 onDragStart = { dragOffsetX = 0f },
                                 onHorizontalDrag = { _, dragAmount ->
