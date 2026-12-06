@@ -59,7 +59,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.pointerInput
 import java.util.Locale
 
 
@@ -164,13 +163,25 @@ fun ProfileScreen(
      ) {
 
                                
-                LazyColumn(
+                               LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .pointerInput(selectedTab) {
+                            var totalDx = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { totalDx = 0f },
+                                onHorizontalDrag = { _, dragAmount -> totalDx += dragAmount },
+                                onDragEnd = {
+                                    if (totalDx < -110f && selectedTab < tabs.lastIndex) onSelectTab(selectedTab + 1)
+                                    else if (totalDx > 110f && selectedTab > 0) onSelectTab(selectedTab - 1)
+                                }
+                            )
+                        },
                     contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
+
                     item(key = "profile_header") {
                         Column(Modifier.fillMaxWidth()) {
                             Box(Modifier.fillMaxWidth().height(176.dp)) {
@@ -282,9 +293,10 @@ stickyHeader(key = "profile_tabs") {
 Column(
 Modifier
 .fillMaxWidth()
-.background(MaterialTheme.colorScheme.surface)
+.background(MaterialTheme.colorScheme.surface.copy(alpha = if (topBarSolidFraction > 0.5f) 0.86f else 1f))
 .padding(top = innerPadding.calculateTopPadding() * topBarSolidFraction)
 ) {
+
 PrimaryScrollableTabRow(
 selectedTabIndex = selectedTab,
 edgePadding = 12.dp,
