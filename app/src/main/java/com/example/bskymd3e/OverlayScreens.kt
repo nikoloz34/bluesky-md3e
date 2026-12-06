@@ -53,6 +53,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.rounded.Person
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalView
@@ -61,6 +63,11 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.luminance
 import java.util.Locale
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 
 private fun formatStatCount(n: Int): String = when {
@@ -110,18 +117,26 @@ fun ProfileScreen(
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val useLightStatusIcons = !darkTheme && topBarSolidFraction < 0.55f
 
-    DisposableEffect(view, useLightStatusIcons, darkTheme) {
-        val window = (view.context as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        controller?.isAppearanceLightStatusBars = !useLightStatusIcons
-        onDispose { controller?.isAppearanceLightStatusBars = !darkTheme }
+    val activity = remember(view) { view.context.findActivity() }
+SideEffect {
+    activity?.window?.let { win ->
+        WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightStatusBars = !useLightStatusIcons
     }
+}
+DisposableEffect(activity, darkTheme) {
+    onDispose {
+        activity?.window?.let { win ->
+            WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightStatusBars = !darkTheme
+        }
+    }
+}
+
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                modifier = Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = topBarSolidFraction * 0.86f)),
+                modifier = Modifier,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 navigationIcon = {
@@ -293,7 +308,7 @@ stickyHeader(key = "profile_tabs") {
 Column(
 Modifier
 .fillMaxWidth()
-.background(MaterialTheme.colorScheme.surface.copy(alpha = if (topBarSolidFraction > 0.5f) 0.86f else 1f))
+.background(MaterialTheme.colorScheme.background.copy(alpha = if (topBarSolidFraction > 0.1f) 0.90f else 1f))
 .padding(top = innerPadding.calculateTopPadding() * topBarSolidFraction)
 ) {
 
