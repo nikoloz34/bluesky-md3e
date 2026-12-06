@@ -109,9 +109,14 @@ fun ProfileScreen(
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
     val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
-    var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    var tabSlideOffset by remember { mutableFloatStateOf(0f) }
-    val animOffsetX by animateFloatAsState(
+    val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
+LaunchedEffect(selectedTab) {
+    if (pagerState.currentPage != selectedTab) pagerState.animateScrollToPage(selectedTab)
+}
+LaunchedEffect(pagerState.settledPage) {
+    if (pagerState.settledPage != selectedTab) onSelectTab(pagerState.settledPage)
+}
+
         targetValue = dragOffsetX + tabSlideOffset,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
         finishedListener = { if (tabSlideOffset != 0f) tabSlideOffset = 0f },
@@ -128,7 +133,7 @@ fun ProfileScreen(
     }
     val view = LocalView.current
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val useLightStatusIcons = !darkTheme && topBarSolidFraction < 0.55f
+    val useLightStatusIcons = darkTheme || topBarSolidFraction < 0.55f
 
     val activity = remember(view) { view.context.findActivity() as? ComponentActivity }
     SideEffect {
@@ -346,19 +351,14 @@ Modifier
 ) {
 
 PrimaryScrollableTabRow(
-selectedTabIndex = selectedTab,
+selectedTabIndex = pagerState.currentPage,
 edgePadding = 12.dp,
 containerColor = Color.Transparent
 ) {
 tabs.forEachIndexed { index, title ->
 Tab(
 selected = selectedTab == index,
-onClick = {
-    if (index != selectedTab) {
-        tabSlideOffset = if (index > selectedTab) 140f else -140f
-        onSelectTab(index)
-    }
-},
+onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
 
 text = { Text(title, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium) }
 )
