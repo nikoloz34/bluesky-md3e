@@ -54,6 +54,7 @@ import androidx.compose.foundation.border
 import androidx.compose.material.icons.rounded.Person
 import android.app.Activity
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
