@@ -142,55 +142,23 @@ fun ProfileScreen(
         }
         ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
+     PullToRefreshBox(
+         isRefreshing = loading && posts.isNotEmpty(),
+         onRefresh = onRefresh,
+         state = pullState,
+         indicator = {
+             PullToRefreshDefaults.LoadingIndicator(
+                 state = pullState,
+                 isRefreshing = loading && posts.isNotEmpty(),
+                 modifier = Modifier
+                     .align(Alignment.TopCenter)
+                     .padding(top = innerPadding.calculateTopPadding())
+             )
+         },
+         modifier = Modifier.fillMaxSize()
+     ) {
 
-                               PullToRefreshBox(
-              isRefreshing = loading && posts.isNotEmpty(),
-              onRefresh = onRefresh,
-              state = pullState,
-              indicator = {
-                  PullToRefreshDefaults.LoadingIndicator(
-                      state = pullState,
-                      isRefreshing = loading && posts.isNotEmpty(),
-                      modifier = Modifier
-                          .align(Alignment.TopCenter)
-                          .padding(top = innerPadding.calculateTopPadding())
-                  )
-              },
-              modifier = Modifier.fillMaxSize()
-          ) {
-
-   
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                    contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 4.dp, bottom = 88.dp, start = 12.dp, end = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    item {
-                        Column(Modifier.padding(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                AsyncImage(model = prof.avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(CircleShape))
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(prof.displayName?.ifBlank { prof.handle } ?: prof.handle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                    Text("@${prof.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                        Text(
-                                            "${prof.followersCount} followers",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.clickable { onOpenFollows(prof, 0) }
-                                        )
-                                        Text(
-                                            "${prof.followsCount} following",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.clickable { onOpenFollows(prof, 1) }
-                                        )
-                                    }
-                                }
-                                topBarSolidFraction by remember {topBarSolidFraction by remember {topBarSolidFraction by remember {
+                               
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
