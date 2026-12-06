@@ -151,11 +151,18 @@ fun BskyApp() {
     var profileData by remember { mutableStateOf<AuthorProfile?>(null) }
     var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
     var profileCursor by remember { mutableStateOf<String?>(null) }
-        data class ProfileCacheEntry(
+        
+            data class ProfileTabData(
+        val posts: List<FeedViewPost> = emptyList(),
+        val cursor: String? = null
+    )
+    data class ProfileCacheEntry(
         val profile: AuthorProfile,
-        val posts: List<FeedViewPost>,
-        val cursor: String?,
+        val selectedTab: Int = 0,
+        val tabs: Map<Int, ProfileTabData> = emptyMap(),
         val listState: LazyListState
+    )
+
     )
     var profileCache by remember { mutableStateOf<Map<String, ProfileCacheEntry>>(emptyMap()) }
     var threadParents by remember { mutableStateOf<List<PostView>>(emptyList()) }
@@ -232,32 +239,46 @@ fun BskyApp() {
 
 
 
-        fun openProfile(s: SessionResponse, author: AuthorProfile, reset: Boolean = true, pushRoute: Boolean = true) = scope.launch {
+            fun openProfile(
+        s: SessionResponse,
+        author: AuthorProfile,
+        reset: Boolean = true,
+        pushRoute: Boolean = true,
+        tabIdx: Int? = null
+    ) = scope.launch {
         if (loading && !reset) return@launch
         val key = author.did.ifBlank { author.handle }
         val existing = profileCache[key]
+        val activeTab = tabIdx ?: existing?.selectedTab ?: 0
         if (pushRoute) {
             if (existing != null && !reset) {
                 profileListState = existing.listState
                 profileData = existing.profile
-                profilePosts = existing.posts
-                profileCursor = existing.cursor
                 push(Route.Profile(existing.profile))
                 return@launch
             }
             val freshState = existing?.listState ?: LazyListState()
             profileListState = freshState
             profileData = existing?.profile ?: author
-            profilePosts = existing?.posts ?: emptyList()
-            profileCursor = existing?.cursor
+            val initEntry = (existing ?: ProfileCacheEntry(author, activeTab, emptyMap(), freshState)).copy(selectedTab = activeTab)
+            profileCache = profileCache + (key to initEntry)
             push(Route.Profile(existing?.profile ?: author))
-              kotlinx.coroutines.delay(260)
-
+            kotlinx.coroutines.delay(260)
+        } else if (existing != null && tabIdx != null && tabIdx != existing.selectedTab) {
+            profileCache = profileCache + (key to existing.copy(selectedTab = tabIdx))
+            val cachedTab = existing.tabs[tabIdx]
+            if (cachedTab != null && cachedTab.posts.isNotEmpty() && !reset) return@launch
         }
         loading = true
         try {
-                val (loadedProf, feedRes) = withContext(Dispatchers.IO) {
-                val prof: AuthorProfile = if (reset) {
+            val filter = when (activeTab) {
+                1 -> "posts_with_replies"
+                2 -> "posts_with_media"
+                3 -> "posts_with_video"
+                else -> "posts_no_replies"
+            }
+            val (loadedProf, feedRes) = withContext(Dispatchers.IO) {
+                val prof: AuthorProfile = if (reset && existing?.profile?.banner == null) {
                     client.get(base + "app.bsky.actor.getProfile") {
                         header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
                         parameter("actor", author.handle.ifBlank { author.did })
@@ -265,28 +286,30 @@ fun BskyApp() {
                 } else {
                     existing?.profile ?: author
                 }
-                val currentCursor = if (reset) null else existing?.cursor
+                val currentCursor = if (reset) null else existing?.tabs?.get(activeTab)?.cursor
                 val feed: TimelineResponse = client.get(base + "app.bsky.feed.getAuthorFeed") {
                     header(HttpHeaders.Authorization, "Bearer ${s.accessJwt}")
                     parameter("actor", author.handle.ifBlank { author.did })
-                    parameter("filter", "posts_no_replies")
+                    parameter("filter", filter)
                     parameter("limit", 25)
                     if (!reset && currentCursor != null) parameter("cursor", currentCursor)
                 }.body()
                 prof to feed
             }
-            val prevPosts = if (reset) emptyList() else (existing?.posts ?: emptyList())
+            val latestEntry = profileCache[key]
+            val prevPosts = if (reset) emptyList() else (latestEntry?.tabs?.get(activeTab)?.posts ?: emptyList())
             val mergedPosts = if (reset) feedRes.feed else (prevPosts + feedRes.feed).distinctBy { it.post.uri }
-            val activeState = profileCache[key]?.listState ?: profileListState
+            val activeState = latestEntry?.listState ?: profileListState
+            val updatedTabs = (latestEntry?.tabs ?: emptyMap()) + (activeTab to ProfileTabData(mergedPosts, feedRes.cursor))
             profileData = loadedProf
-            profilePosts = mergedPosts
-            profileCursor = feedRes.cursor
-            val nextCache = profileCache + (key to ProfileCacheEntry(loadedProf, mergedPosts, feedRes.cursor, activeState))
+            val nextCache = profileCache + (key to ProfileCacheEntry(loadedProf, activeTab, updatedTabs, activeState))
             profileCache = if (nextCache.size > 15) nextCache.toList().takeLast(15).toMap() else nextCache
-
-        } catch (_: Exception) {}
-        finally { loading = false }
+        } catch (_: Exception) {
+        } finally {
+            loading = false
+        }
     }
+
 
 
     fun openThread(s: SessionResponse, post: PostView, pushRoute: Boolean = true) = scope.launch {
@@ -318,14 +341,17 @@ fun BskyApp() {
         val isUnliking = existingLikeUri != null
         val newCount = (post.likeCount + if (isUnliking) -1 else 1).coerceAtLeast(0)
         val optimisticUri = if (isUnliking) null else "pending"
-      fun syncCacheLike(uriToSet: String?) {
-          profileCache = profileCache.mapValues { (_, entry) ->
-              entry.copy(posts = entry.posts.map {
-                  if (it.post.uri != post.uri) it
-                  else it.copy(post = it.post.copy(likeCount = newCount, viewer = (it.post.viewer ?: ViewerState()).copy(like = uriToSet)))
-              })
-          }
-      }
+              fun syncCacheLike(uriToSet: String?) {
+            profileCache = profileCache.mapValues { (_, entry) ->
+                entry.copy(tabs = entry.tabs.mapValues { (_, td) ->
+                    td.copy(posts = td.posts.map {
+                        if (it.post.uri != post.uri) it
+                        else it.copy(post = it.post.copy(likeCount = newCount, viewer = (it.post.viewer ?: ViewerState()).copy(like = uriToSet)))
+                    })
+                })
+            }
+        }
+
 
         applyLikeAll(post.uri, newCount, optimisticUri, posts, profilePosts, threadParents, threadReplies, activeThreadRoot) { p, pp, tp, tr, atr ->
             posts = p; profilePosts = pp; threadParents = tp; threadReplies = tr; activeThreadRoot = atr
@@ -462,12 +488,15 @@ fun BskyApp() {
         followingList = followingList.map { updateAuthor(it) }
         activeThreadRoot = activeThreadRoot?.let { if (it.author.did == target.did) it.copy(author = updateAuthor(it.author)) else it }
         posts = posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = updateAuthor(it.post.author))) else it }
-             profileCache = profileCache.mapValues { (_, entry) ->
-         entry.copy(
-             profile = updateAuthor(entry.profile),
-             posts = entry.posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = updateAuthor(it.post.author))) else it }
-         )
-     }
+                   profileCache = profileCache.mapValues { (_, entry) ->
+            entry.copy(
+                profile = updateAuthor(entry.profile),
+                tabs = entry.tabs.mapValues { (_, td) ->
+                    td.copy(posts = td.posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = updateAuthor(it.post.author))) else it })
+                }
+            )
+        }
+
 
 
         try {
@@ -495,12 +524,15 @@ fun BskyApp() {
             followersList = followersList.map { applyFinal(it) }
             followingList = followingList.map { applyFinal(it) }
             activeThreadRoot = activeThreadRoot?.let { if (it.author.did == target.did) it.copy(author = applyFinal(it.author)) else it }
-                        profileCache = profileCache.mapValues { (_, entry) ->
+                                    profileCache = profileCache.mapValues { (_, entry) ->
                 entry.copy(
                     profile = applyFinal(entry.profile),
-                    posts = entry.posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = applyFinal(it.post.author))) else it }
+                    tabs = entry.tabs.mapValues { (_, td) ->
+                        td.copy(posts = td.posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = applyFinal(it.post.author))) else it })
+                    }
                 )
             }
+
 
             posts = posts.map { if (it.post.author.did == target.did) it.copy(post = it.post.copy(author = applyFinal(it.post.author))) else it }
         } catch (_: Exception) {}
@@ -581,19 +613,24 @@ fun BskyApp() {
                                 onImageClick = {},
                                 onLikeClick = {}
                             )
-                            is Route.Profile -> {
-    val entry = profileCache[prevRoute.author.did.ifBlank { prevRoute.author.handle }]
-    ProfileScreen(
-        prof = entry?.profile ?: prevRoute.author,
-        posts = entry?.posts ?: emptyList(),
-        loading = false,
-        hasMore = entry?.cursor != null,
-        listState = entry?.listState ?: profileListState,
-        onBack = {},
-        onLoadMore = {},
-        onPostClick = {},
-        onImageClick = {},
-        onLikeClick = {}
+                                                        is Route.Profile -> {
+                                val entry = profileCache[prevRoute.author.did.ifBlank { prevRoute.author.handle }]
+                                val tabData = entry?.tabs?.get(entry.selectedTab)
+                                ProfileScreen(
+                                    prof = entry?.profile ?: prevRoute.author,
+                                    posts = tabData?.posts ?: emptyList(),
+                                    selectedTab = entry?.selectedTab ?: 0,
+                                    loading = false,
+                                    hasMore = tabData?.cursor != null,
+                                    listState = entry?.listState ?: profileListState,
+                                    onBack = {},
+                                    onLoadMore = {},
+                                    onPostClick = {},
+                                    onImageClick = {},
+                                    onLikeClick = {}
+                                )
+                            }
+
     )
 }
 
@@ -672,7 +709,7 @@ AnimatedContent(
                     when (r) {
 
 
-                                                is Route.Feed -> FeedScreen(
+                            is Route.Feed -> FeedScreen(
                             tab = tab,
                             posts = posts,
                             loading = loading,
@@ -690,6 +727,7 @@ AnimatedContent(
                             onLikeClick = { likePost(active, it) },
                             onQuoteClick = { openThread(active, it) },
                             onSearchClick = { openSearch() },
+                            onProfileClick = { openProfile(active, AuthorProfile(did = active.did, handle = active.handle)) },
                             onMentionClick = { actor ->
                                 val clean = actor.removePrefix("@")
                                 openProfile(active, AuthorProfile(did = if (clean.startsWith("did:")) clean else "", handle = clean))
@@ -700,6 +738,7 @@ AnimatedContent(
                         )
                         is Route.Profile -> {
     val entry = profileCache[r.author.did.ifBlank { r.author.handle }]
+                            
     ProfileScreen(
         prof = entry?.profile ?: r.author,
         posts = entry?.posts ?: emptyList(),
