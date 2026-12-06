@@ -108,7 +108,6 @@ fun ProfileScreen(
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
     val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
-        val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var tabSlideOffset by remember { mutableFloatStateOf(0f) }
     val animOffsetX by animateFloatAsState(
@@ -151,33 +150,6 @@ fun ProfileScreen(
             )
         }
     }
-
-    val topBarSolidFraction by remember {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / 240f).coerceIn(0f, 1f)
-        }
-    }
-    val showScrollToTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 300 }
-    }
-    val view = LocalView.current
-    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val useLightStatusIcons = !darkTheme && topBarSolidFraction < 0.55f
-
-    val activity = remember(view) { view.context.findActivity() }
-SideEffect {
-    activity?.window?.let { win ->
-        WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightStatusBars = !useLightStatusIcons
-    }
-}
-DisposableEffect(activity, darkTheme) {
-    onDispose {
-        activity?.window?.let { win ->
-            WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightStatusBars = !darkTheme
-        }
-    }
-}
 
 
     Scaffold(
@@ -225,7 +197,8 @@ DisposableEffect(activity, darkTheme) {
          modifier = Modifier.fillMaxSize()
      ) {
 
-                               
+                                             LazyColumn(
+
                                                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
