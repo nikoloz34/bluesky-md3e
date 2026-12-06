@@ -49,14 +49,30 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.Person
+import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 
+private fun formatStatCount(n: Int): String = when {
+    n >= 1_000_000 -> String.format("%.1fM", n / 1_000_000.0).removeSuffix(".0M") + "M"
+    n >= 10_000 -> String.format("%.1fK", n / 1_000.0).removeSuffix(".0K") + "K"
+    else -> n.toString()
+}
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun ProfileScreen(
     prof: AuthorProfile,
     posts: List<FeedViewPost>,
+    selectedTab: Int = 0,
+    onSelectTab: (Int) -> Unit = {},
     loading: Boolean,
     hasMore: Boolean,
     listState: LazyListState = rememberLazyListState(),
@@ -73,29 +89,59 @@ fun ProfileScreen(
     onAuthorClick: (AuthorProfile) -> Unit = {},
     onMentionClick: (String) -> Unit = {},
     onHashtagClick: (String) -> Unit = {}
-
-
 ) {
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
+    val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
+    val topBarSolidFraction by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / 240f).coerceIn(0f, 1f)
+        }
+    }
     val showScrollToTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 200 }
+        derivedStateOf { listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 300 }
+    }
+    val view = LocalView.current
+    val darkTheme = isSystemInDarkTheme()
+    val useLightStatusIcons = !darkTheme && topBarSolidFraction < 0.55f
+
+    DisposableEffect(view, useLightStatusIcons, darkTheme) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.isAppearanceLightStatusBars = !useLightStatusIcons
+        onDispose { controller?.isAppearanceLightStatusBars = !darkTheme }
     }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                modifier = Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f)).graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
-                scrollBehavior = scrollBehavior,
+                modifier = Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = topBarSolidFraction * 0.96f)),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                title = { Text(prof.displayName?.ifBlank { prof.handle } ?: prof.handle, maxLines = 1) }
+                navigationIcon = {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.padding(start = 4.dp).background(Color.Black.copy(alpha = (1f - topBarSolidFraction) * 0.42f), CircleShape)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            "Back",
+                            tint = if (topBarSolidFraction < 0.55f) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                },
+                title = {
+                    Column(Modifier.graphicsLayer { alpha = topBarSolidFraction }) {
+                        Text(prof.displayName?.ifBlank { prof.handle } ?: prof.handle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("@${prof.handle}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             )
         }
     ) { innerPadding ->
+
         Box(Modifier.fillMaxSize()) {
                                PullToRefreshBox(
               isRefreshing = loading && posts.isNotEmpty(),
@@ -184,38 +230,287 @@ fun ProfileScreen(
                         )
                     }
                     if (loading && posts.isNotEmpty()) {
-                        item {
-                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                LoadingIndicator(modifier = Modifier.size(36.dp))
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
+@Composable
+fun ProfileScreen(
+    prof: AuthorProfile,
+    posts: List<FeedViewPost>,
+    selectedTab: Int = 0,
+    onSelectTab: (Int) -> Unit = {},
+    loading: Boolean,
+    hasMore: Boolean,
+    listState: LazyListState = rememberLazyListState(),
+    onLoadMore: () -> Unit,
+    onRefresh: () -> Unit = {},
+    onBack: () -> Unit,
+    onPostClick: (PostView) -> Unit,
+    onImageClick: (String) -> Unit,
+    onLikeClick: (PostView) -> Unit,
+    onQuoteClick: (PostView) -> Unit = {},
+    myDid: String = "",
+    onFollowToggle: (AuthorProfile) -> Unit = {},
+    onOpenFollows: (AuthorProfile, Int) -> Unit = { _, _ -> },
+    onAuthorClick: (AuthorProfile) -> Unit = {},
+    onMentionClick: (String) -> Unit = {},
+    onHashtagClick: (String) -> Unit = {}
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val pullState = rememberPullToRefreshState()
+    val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
 
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (loading && posts.isEmpty()) {
-                LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(48.dp))
-
-            }
-
-            StatusBarScrim(scrollBehavior, Modifier.align(Alignment.TopCenter))
-
-            if (showScrollToTop) {
-                SmallFloatingActionButton(
-                    onClick = { coroutineScope.launch { listState.animateScrollToItem(0) } },
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                        .padding(start = 16.dp, bottom = 16.dp)
-                ) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Scroll to top")
-                }
-            }
+    val topBarSolidFraction by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / 240f).coerceIn(0f, 1f)
         }
     }
+    val showScrollToTop by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 300 }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            val barBg = MaterialTheme.colorScheme.surface.copy(alpha = topBarSolidFraction * 0.96f)
+            TopAppBar(
+                modifier = Modifier.background(barBg),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent
+                ),
+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                navigationIcon = {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .background(
+                                MaterialTheme.colorScheme.surface.copy(alpha = (1f - topBarSolidFraction) * 0.65f),
+                                CircleShape
+                            )
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                    }
+                },
+                title = {
+                    Column(Modifier.graphicsLayer { alpha = topBarSolidFraction }) {
+                        Text(
+                            prof.displayName?.ifBlank { prof.handle } ?: prof.handle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "@${prof.handle}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Box(Modifier.fillMaxSize()) {
+            PullToRefreshBox(
+                isRefreshing = loading && posts.isNotEmpty(),
+                onRefresh = onRefresh,
+                state = pullState,
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = pullState,
+                        isRefreshing = loading && posts.isNotEmpty(),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = innerPadding.calculateTopPadding())
+                    )
+                },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                    contentPadding = PaddingValues(bottom = 88.dp)
+                ) {
+                    item(key = "profile_header") {
+                        Column(Modifier.fillMaxWidth()) {
+                            Box(Modifier.fillMaxWidth().height(176.dp)) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(140.dp)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                ) {
+                                    if (!prof.banner.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = prof.banner,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(start = 16.dp)
+                                        .size(78.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .border(3.dp, MaterialTheme.colorScheme.background, CircleShape)
+                                ) {
+                                    if (!prof.avatar.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = prof.avatar,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Rounded.Person,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(38.dp)
+                                        )
+                                    }
+                                }
+                                if (prof.did.isNotBlank() && prof.did != myDid) {
+                                    val isFollowing = prof.viewer?.following != null
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(end = 16.dp, bottom = 2.dp)
+                                    ) {
+                                        if (isFollowing) {
+                                            FilledTonalButton(onClick = { onFollowToggle(prof) }) { Text("Following") }
+                                        } else {
+                                            Button(onClick = { onFollowToggle(prof) }) { Text("Follow") }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                                Text(
+                                    prof.displayName?.ifBlank { prof.handle } ?: prof.handle,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+@${prof.handle}",
+style = MaterialTheme.typography.bodyMedium,
+color = MaterialTheme.colorScheme.onSurfaceVariant
+)
+Row(
+horizontalArrangement = Arrangement.spacedBy(14.dp),
+modifier = Modifier.padding(top = 8.dp)
+) {
+Text(
+"${formatStatCount(prof.followersCount)} followers",
+style = MaterialTheme.typography.labelLarge,
+color = MaterialTheme.colorScheme.primary,
+modifier = Modifier.clickable { onOpenFollows(prof, 0) }
+)
+Text(
+"${formatStatCount(prof.followsCount)} following",
+style = MaterialTheme.typography.labelLarge,
+color = MaterialTheme.colorScheme.primary,
+modifier = Modifier.clickable { onOpenFollows(prof, 1) }
+)
+if (prof.postsCount > 0) {
+Text(
+"${formatStatCount(prof.postsCount)} posts",
+style = MaterialTheme.typography.labelLarge,
+color = MaterialTheme.colorScheme.onSurfaceVariant
+)
+}
+}
+prof.description?.takeIf { it.isNotBlank() }?.let { bio ->
+RichBskyText(
+text = bio,
+style = MaterialTheme.typography.bodyMedium,
+modifier = Modifier.padding(top = 8.dp),
+onMentionClick = onMentionClick,
+onHashtagClick = onHashtagClick
+)
+}
+}
+}
+}
+stickyHeader(key = "profile_tabs") {
+Column(
+Modifier
+.fillMaxWidth()
+.background(MaterialTheme.colorScheme.surface)
+.padding(top = innerPadding.calculateTopPadding() * topBarSolidFraction)
+) {
+PrimaryScrollableTabRow(
+selectedTabIndex = selectedTab,
+edgePadding = 12.dp,
+containerColor = Color.Transparent
+) {
+tabs.forEachIndexed { index, title ->
+Tab(
+selected = selectedTab == index,
+onClick = { onSelectTab(index) },
+text = { Text(title, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium) }
+)
+}
+}
+}
+}
+itemsIndexed(posts, key = { , it -> "${selectedTab}${it.post.uri}" }, contentType = { _, _ -> "post" }) { idx, item ->
+if (idx >= posts.size - 4 && hasMore && !loading) {
+LaunchedEffect(idx, selectedTab) { onLoadMore() }
+}
+Box(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
+PostCard(
+post = item.post,
+repostedBy = item.reason?.by,
+onRepostAuthorClick = { item.reason?.by?.let { if (it.did != prof.did) onAuthorClick(it) } },
+onAuthorClick = { if (item.post.author.did != prof.did) onAuthorClick(item.post.author) },
+onPostClick = { onPostClick(item.post) },
+onImageClick = onImageClick,
+onLikeClick = { onLikeClick(item.post) },
+onQuoteClick = onQuoteClick,
+onMentionClick = onMentionClick,
+onHashtagClick = onHashtagClick
+)
+}
+}
+if (loading && posts.isNotEmpty()) {
+item {
+Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+LoadingIndicator(modifier = Modifier.size(36.dp))
+}
+}
+}
+}
+}
+if (loading && posts.isEmpty()) {
+LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(48.dp))
+}
+if (showScrollToTop) {
+SmallFloatingActionButton(
+onClick = { coroutineScope.launch { listState.animateScrollToItem(0) } },
+containerColor = MaterialTheme.colorScheme.secondaryContainer,
+contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+modifier = Modifier
+.align(Alignment.BottomStart)
+.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+.padding(start = 16.dp, bottom = 16.dp)
+) {
+Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Scroll to top")
+}
+}
+}
+}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
