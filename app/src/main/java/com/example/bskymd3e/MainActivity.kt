@@ -630,8 +630,6 @@ fun BskyApp() {
                                 )
                             }
 
-    )
-}
 
                             is Route.Thread -> ThreadScreen(
                                 listState = threadListState,
