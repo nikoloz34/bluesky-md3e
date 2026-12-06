@@ -140,9 +140,9 @@ fun ProfileScreen(
                 }
             )
         }
-    ) { innerPadding ->
-
+        ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
+
                                PullToRefreshBox(
               isRefreshing = loading && posts.isNotEmpty(),
               onRefresh = onRefresh,
