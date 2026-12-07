@@ -169,7 +169,6 @@ fun BskyApp() {
         val selectedTab: Int = 0,
         val tabs: Map<Int, ProfileTabData> = emptyMap(),
         val listState: LazyListState,
-        val listState: LazyListState,
         val pageListStates: List<LazyListState> = List(4) { LazyListState() },
         val headerOffsetState: MutableFloatState = mutableFloatStateOf(0f)
     )
