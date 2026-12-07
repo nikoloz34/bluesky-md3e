@@ -827,7 +827,7 @@ AnimatedContent(
                             onTabChange = { tab = it },
                             onLogout = { prefs.edit().clear().apply(); posts = emptyList(); cursor = null; session = null },                       
                             onLoadMore = { loadFeed(active, tab, false) },
-                            onRefresh = { loadFeed(active); scope.launch { offlineManager.syncNow(client, base, active, manual = false) } },),
+                            onRefresh = { loadFeed(active); scope.launch { offlineManager.syncNow(client, base, active, manual = false) } },
                             onCompose = { composing = true },
                             onAuthorClick = { openProfile(active, it) },
                             onPostClick = { openThread(active, it) },
@@ -840,7 +840,7 @@ AnimatedContent(
                                 val clean = actor.removePrefix("@")
                                 openProfile(active, AuthorProfile(did = if (clean.startsWith("did:")) clean else "", handle = clean))
                             },
-                            onHashtagClick = { tag -> openSearch(tag) }
+                            onHashtagClick = { tag -> openSearch(tag) },
                             isOfflineMode = isOfflineMode,
                             offlineSyncedAt = offlineStatus.syncedAtIso,
                             resolveMediaUrl = { offlineManager.resolveMediaUrl(it) },
