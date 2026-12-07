@@ -10,6 +10,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -628,54 +629,82 @@ fun BskyApp() {
     } else {
         val active = session!!
         val currentRoute = backStack.last()
-                val mainBottomBar: @Composable () -> Unit = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = currentRoute is Route.Feed,
-                    onClick = {
-                        if (currentRoute is Route.Feed) {
-                            scope.launch { feedListState.animateScrollToItem(0) }
-                        } else {
-                            goingBack = true
-                            backStack = listOf(Route.Feed)
-                        }
-                    },
-                    icon = { Icon(Icons.Rounded.Home, contentDescription = "Home") },
-                    label = { Text("Home") }
-                )
-                NavigationBarItem(
-                    selected = currentRoute is Route.Search,
-                    onClick = { if (currentRoute !is Route.Search) openSearch() },
-                    icon = { Icon(Icons.Rounded.Search, contentDescription = "Search") },
-                    label = { Text("Search") }
-                )
-                NavigationBarItem(
-                    selected = currentRoute is Route.OfflineHub,
-                    onClick = { if (currentRoute !is Route.OfflineHub) push(Route.OfflineHub) },
-                    icon = {
-                        Icon(
-                            imageVector = when {
-                                offlineStatus.syncing -> Icons.Rounded.CloudSync
-                                isOfflineMode || !offlineManager.isOnline() -> Icons.Rounded.CloudOff
-                                offlineStatus.postCount > 0 -> Icons.Rounded.CloudDone
-                                else -> Icons.Rounded.CloudDownload
-                            },
-                            contentDescription = "Offline Hub"
-                        )
-                    },
-                    label = { Text("Offline") }
-                )
-                NavigationBarItem(
-                    selected = currentRoute is Route.Profile && currentRoute.author.did == active.did,
-                    onClick = {
-                        val isMyProf = currentRoute is Route.Profile && currentRoute.author.did == active.did
-                        if (!isMyProf) openProfile(active, AuthorProfile(did = active.did, handle = active.handle))
-                    },
-                    icon = { Icon(Icons.Rounded.Person, contentDescription = "Profile") },
-                    label = { Text("Profile") }
-                )
-            }
-        }
+                    fun isRootTab(r: Route): Boolean =
+         r is Route.Feed || r is Route.Search || r is Route.OfflineHub ||
+             (r is Route.Profile && r.author.did == active.did)
+
+     val mainBottomBar: @Composable () -> Unit = {
+         NavigationBar {
+             NavigationBarItem(
+                 selected = currentRoute is Route.Feed,
+                 onClick = {
+                     if (currentRoute is Route.Feed) {
+                         scope.launch { feedListState.animateScrollToItem(0) }
+                     } else {
+                         goingBack = false
+                         backProgress = 0f
+                         backStack = listOf(Route.Feed)
+                     }
+                 },
+                 icon = { Icon(Icons.Rounded.Home, contentDescription = "Home") },
+                 label = { Text("Home") }
+             )
+             NavigationBarItem(
+                 selected = currentRoute is Route.Search,
+                 onClick = {
+                     if (currentRoute !is Route.Search) {
+                         goingBack = false
+                         backProgress = 0f
+                         searchPosts = emptyList()
+                         searchActors = emptyList()
+                         searchPostsCursor = null
+                         searchActorsCursor = null
+                         backStack = listOf(Route.Search(""))
+                     }
+                 },
+                 icon = { Icon(Icons.Rounded.Search, contentDescription = "Search") },
+                 label = { Text("Search") }
+             )
+             NavigationBarItem(
+                 selected = currentRoute is Route.OfflineHub,
+                 onClick = {
+                     if (currentRoute !is Route.OfflineHub) {
+                         goingBack = false
+                         backProgress = 0f
+                         backStack = listOf(Route.OfflineHub)
+                     }
+                 },
+                 icon = {
+                     Icon(
+                         imageVector = when {
+                             offlineStatus.syncing -> Icons.Rounded.CloudSync
+                             isOfflineMode || !offlineManager.isOnline() -> Icons.Rounded.CloudOff
+                             offlineStatus.postCount > 0 -> Icons.Rounded.CloudDone
+                             else -> Icons.Rounded.CloudDownload
+                         },
+                         contentDescription = "Offline Hub"
+                     )
+                 },
+                 label = { Text("Offline") }
+             )
+             NavigationBarItem(
+                 selected = currentRoute is Route.Profile && currentRoute.author.did == active.did,
+                 onClick = {
+                     val isMyProf = currentRoute is Route.Profile && currentRoute.author.did == active.did
+                     if (!isMyProf) {
+                         goingBack = false
+                         backProgress = 0f
+                         val me = AuthorProfile(did = active.did, handle = active.handle)
+                         backStack = listOf(Route.Profile(me))
+                         openProfile(active, me, pushRoute = false)
+                     }
+                 },
+                 icon = { Icon(Icons.Rounded.Person, contentDescription = "Profile") },
+                 label = { Text("Profile") }
+             )
+         }
+     }
+
 
                                     LaunchedEffect(currentRoute) {
                 if (currentRoute is Route.Thread) openThread(active, currentRoute.post, false)
