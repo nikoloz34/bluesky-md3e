@@ -725,7 +725,13 @@ fun BskyApp() {
 
 
 
-        Box(Modifier.fillMaxSize()) {
+                val showBottomBar = isRootTab(currentRoute)
+        Scaffold(
+            bottomBar = { if (showBottomBar) mainBottomBar() },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { outerPad ->
+            Box(Modifier.fillMaxSize().padding(bottom = outerPad.calculateBottomPadding())) {
+
             val prevRoute = if (backProgress > 0f && backStack.size > 1) backStack[backStack.size - 2] else null
                             if (prevRoute != null) {
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f + (backProgress * 0.45f) }) {
@@ -745,7 +751,8 @@ fun BskyApp() {
                                 onPostClick = {},
                                 onImageClick = {},
                                 onLikeClick = {},
-                                bottomBar = mainBottomBar
+                                bottomBar = bottomBar = {}
+
                             )
                                                         is Route.Profile -> {
                                 val entry = profileCache[prevRoute.author.did.ifBlank { prevRoute.author.handle }]
@@ -817,7 +824,8 @@ fun BskyApp() {
                             onImageClick = {},
                             onLikeClick = {},
                             onFollowToggle = {},
-                            bottomBar = mainBottomBar
+                            bottomBar = bottomBar = {}
+
                         )
                         is Route.OfflineHub -> OfflineHubScreen(
                             bundle = offlineBundle,
@@ -831,7 +839,8 @@ fun BskyApp() {
                             onPostClick = {},
                             onImageClick = {},
                             onLikeClick = {},
-                            bottomBar = mainBottomBar
+                            bottomBar = bottomBar = {}
+
                         )
 
                         }
@@ -848,13 +857,17 @@ fun BskyApp() {
 AnimatedContent(
     targetState = currentRoute,
     modifier = scaleMod,
-    transitionSpec = {
-        if (goingBack) {
-            slideInHorizontally { -it / 4 } + fadeIn() togetherWith slideOutHorizontally { it } + fadeOut()
-        } else {
-            slideInHorizontally { it } + fadeIn() togetherWith slideOutHorizontally { -it / 4 } + fadeOut()
-        }
-    },
+            transitionSpec = {
+            val tabSwitch = isRootTab(initialState) && isRootTab(targetState)
+            if (tabSwitch) {
+                fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(140))
+            } else if (goingBack) {
+                slideInHorizontally { -it / 4 } + fadeIn() togetherWith slideOutHorizontally { it } + fadeOut()
+            } else {
+                slideInHorizontally { it } + fadeIn() togetherWith slideOutHorizontally { -it / 4 } + fadeOut()
+            }
+        },
+
     label = "route"
 ) { r ->
 
