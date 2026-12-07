@@ -992,4 +992,215 @@ Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Scroll to top")
 }
 }
 }
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun OfflineHubScreen(
+    bundle: OfflineBundle,
+    status: OfflineStatus,
+    settings: OfflineSettings,
+    isOnline: Boolean,
+    onUpdateSettings: (OfflineSettings) -> Unit,
+    onSyncNow: () -> Unit,
+    onClearAll: () -> Unit,
+    onAuthorClick: (AuthorProfile) -> Unit,
+    onPostClick: (PostView) -> Unit,
+    onImageClick: (String) -> Unit,
+    onLikeClick: (PostView) -> Unit,
+    onQuoteClick: (PostView) -> Unit = {},
+    onMentionClick: (String) -> Unit = {},
+    onHashtagClick: (String) -> Unit = {},
+    resolveMediaUrl: (String) -> String = { it },
+    bottomBar: @Composable () -> Unit = {}
+) {
+    var feedTab by remember { mutableIntStateOf(0) }
+    val activePosts = if (feedTab == 0) bundle.followingPosts else bundle.discoverPosts
+    val usedMb = remember(status.usedBytes) { String.format(Locale.US, "%.1f", status.usedBytes / (1024.0 * 1024.0)) }
+    val capOptions = remember { listOf(50, 100, 200, 500, 1024) }
 
+    Scaffold(
+        bottomBar = bottomBar,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
+                ),
+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                title = {
+                    Column {
+                        Text("Offline Hub", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (isOnline) "Online · Ready to sync" else "Offline · Viewing saved pack",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isOnline) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+            contentPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding() + 8.dp,
+                bottom = innerPadding.calculateBottomPadding() + 24.dp,
+                start = 12.dp,
+                end = 12.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "offline_sync_card") {
+                ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Offline Snapshot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                val syncedRel = remember(status.syncedAtIso) { formatPostTimestamp(status.syncedAtIso) }
+                                Text(
+                                    text = "${status.postCount} posts · ${status.threadCount} threads · $usedMb / ${settings.dataCapMb} MB" +
+                                        if (syncedRel.isNotBlank()) " · $syncedRel ago" else "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+if (status.syncing) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                LinearProgressIndicator(
+                                    progress = { status.progress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().clip(CircleShape)
+                                )
+                                if (status.statusText.isNotBlank()) {
+                                    Text(status.statusText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = onSyncNow,
+                                enabled = isOnline && !status.syncing,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (status.syncing) "Downloading..." else "Download Now")
+                            }
+                            OutlinedButton(
+                                onClick = onClearAll,
+                                enabled = !status.syncing && status.usedBytes > 0L
+                            ) {
+                                Text("Clear")
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "offline_settings_card") {
+                ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Offline Settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Auto-download on Wi-Fi", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                Text("Automatically save latest posts & photos when connected to Wi-Fi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = settings.autoSyncWifi,
+                                onCheckedChange = { onUpdateSettings(settings.copy(autoSyncWifi = it)) }
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Save videos & GIFs automatically", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                Text("Download MP4 clips & GIFs up to your storage cap", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = settings.saveVideos,
+                                onCheckedChange = { onUpdateSettings(settings.copy(saveVideos = it)) }
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Storage Data Cap (${settings.dataCapMb} MB)", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                capOptions.forEach { cap ->
+                                    FilterChip(
+                                        selected = settings.dataCapMb == cap,
+                                        onClick = { onUpdateSettings(settings.copy(dataCapMb = cap)) },
+                                        label = { Text(if (cap >= 1024) "1 GB" else "${cap}M", maxLines = 1) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "offline_feed_tabs") {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = feedTab == 0,
+                        onClick = { feedTab = 0 },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2)
+                    ) { Text("Following (${bundle.followingPosts.size})") }
+                    SegmentedButton(
+                        selected = feedTab == 1,
+                        onClick = { feedTab = 1 },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2)
+                    ) { Text("Discover (${bundle.discoverPosts.size})") }
+                }
+            }
+
+            if (activePosts.isEmpty()) {
+                item(key = "offline_empty") {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+                        Text("No saved posts yet. Tap Download Now while online.",
+style = MaterialTheme.typography.bodyMedium,
+color = MaterialTheme.colorScheme.onSurfaceVariant
+)
+}
+}
+} else {
+itemsIndexed(activePosts, key = { idx, it -> "off_${feedTab}${idx}${it.post.uri}" }) { _, item ->
+PostCard(
+post = item.post,
+parentPost = item.reply?.parent,
+onAuthorClick = { onAuthorClick(item.post.author) },
+onPostClick = { onPostClick(item.post) },
+onImageClick = onImageClick,
+onLikeClick = { onLikeClick(item.post) },
+onQuoteClick = onQuoteClick,
+repostedBy = item.reason?.by,
+onRepostAuthorClick = { item.reason?.by?.let { onAuthorClick(it) } },
+onMentionClick = onMentionClick,
+onHashtagClick = onHashtagClick,
+resolveMediaUrl = resolveMediaUrl
+)
+}
+}
+}
+}
+}
