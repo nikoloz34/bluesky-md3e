@@ -242,7 +242,6 @@ fun ProfileScreen(
          modifier = Modifier.fillMaxSize()
      ) {
 
-                                var headerHeightPx by remember { mutableIntStateOf(0) }
                                 val collapseOffsetPx = (-headerOffsetPx).coerceIn(0f, maxCollapsePx)
 
 
