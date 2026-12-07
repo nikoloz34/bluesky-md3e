@@ -117,10 +117,6 @@ fun ProfileScreen(
     val pullState = rememberPullToRefreshState()
     val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
     val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
-        androidx.compose.runtime.saveable.rememberSaveable(prof.did, page, saver = LazyListState.Saver) {
-            LazyListState()
-        }
-    }
     val activePageState = pageListStates[pagerState.currentPage]
     LaunchedEffect(selectedTab) {
         if (pagerState.currentPage != selectedTab) pagerState.animateScrollToPage(selectedTab)
