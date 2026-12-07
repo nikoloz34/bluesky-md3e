@@ -129,12 +129,12 @@ fun ProfileScreen(
     var headerOffsetPx by remember { mutableFloatStateOf(0f) }
     val maxCollapsePx = (headerHeightPx - topBarHeightPx).coerceAtLeast(0).toFloat()
 
-    val nestedScrollConnection = remember(maxCollapsePx) {
+        val nestedScrollConnection = remember(maxCollapsePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (maxCollapsePx <= 0f) return Offset.Zero
                 val delta = available.y
-                if (delta < 0f && headerOffsetPx > -maxCollapsePx) {
+                if ((delta < 0f && headerOffsetPx > -maxCollapsePx) || (delta > 0f && headerOffsetPx < 0f)) {
                     val newOffset = (headerOffsetPx + delta).coerceIn(-maxCollapsePx, 0f)
                     val consumed = newOffset - headerOffsetPx
                     headerOffsetPx = newOffset
@@ -142,6 +142,9 @@ fun ProfileScreen(
                 }
                 return Offset.Zero
             }
+        }
+    }
+
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (maxCollapsePx <= 0f) return Offset.Zero
@@ -200,8 +203,7 @@ fun ProfileScreen(
             TopAppBar(
                 modifier = Modifier
                         .onGloballyPositioned { topBarHeightPx = it.size.height }
-                        .background(MaterialTheme.colorScheme.background.copy(alpha = topBarSolidFraction * 0.97f)),
-
+                        .background(MaterialTheme.colorScheme.background.copy(alpha = topBarSolidFraction * 0.88f)),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 navigationIcon = {
@@ -252,9 +254,10 @@ fun ProfileScreen(
                     val pagePosts = if (page == selectedTab) posts else (tabsPosts[page] ?: emptyList())
                     val pageState = pageListStates[page]
                     
-                                        val topSpacerDp = with(androidx.compose.ui.platform.LocalDensity.current) {
-                        (headerHeightPx + 48.dp.roundToPx() - collapseOffsetPx.toInt()).coerceAtLeast(topBarHeightPx + 48.dp.roundToPx()).toDp()
-                    }
+                                                         val topSpacerDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+                     (headerHeightPx + 48.dp.roundToPx()).toDp()
+                 }
+
 
                     LazyColumn(
                         state = pageState,
@@ -297,12 +300,14 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .graphicsLayer { translationY = -collapseOffsetPx }
                 ) {
-                    Column(
+                                        Column(
                         Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.background)
                             .onGloballyPositioned { headerHeightPx = it.size.height }
+                            .graphicsLayer { alpha = (1f - topBarSolidFraction * 1.35f).coerceIn(0f, 1f) }
+                            .background(MaterialTheme.colorScheme.background.copy(alpha = (1f - topBarSolidFraction).coerceIn(0f, 1f)))
                     ) {
+
 
                         Column(Modifier.fillMaxWidth()) {
                             Box(Modifier.fillMaxWidth().height(176.dp)) {
