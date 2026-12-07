@@ -87,7 +87,12 @@ fun FeedScreen(
     onLikeClick: (PostView) -> Unit,
     onQuoteClick: (PostView) -> Unit = {},
     onMentionClick: (String) -> Unit = {},
-    onHashtagClick: (String) -> Unit = {}
+    onHashtagClick: (String) -> Unit = {},
+    isOfflineMode: Boolean = false,
+   offlineSyncedAt: String = "",
+   resolveMediaUrl: (String) -> String = { it },
+ bottomBar: @Composable () -> Unit = {}
+) {
 
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -97,9 +102,11 @@ fun FeedScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 200 }
     }
 
-        Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
+              Scaffold(
+          bottomBar = bottomBar,
+          modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+          topBar = {
+
             TopAppBar(
             modifier = Modifier
             .background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f))
@@ -169,8 +176,9 @@ fun FeedScreen(
                             onQuoteClick = onQuoteClick,
                             repostedBy = item.reason?.by,
                             onRepostAuthorClick = { item.reason?.by?.let { onAuthorClick(it) } },
-                    onMentionClick = onMentionClick,
-                     onHashtagClick = onHashtagClick
+                            onMentionClick = onMentionClick,
+                            onHashtagClick = onHashtagClick,
+                            resolveMediaUrl = resolveMediaUrl
 
                         )
                     }
@@ -368,7 +376,8 @@ fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> 
     onRepostAuthorClick: () -> Unit = {},
     onMentionClick: (String) -> Unit = {},
     onHashtagClick: (String) -> Unit = {},
-    showFullDate: Boolean = false         
+    showFullDate: Boolean = false,
+    resolveMediaUrl: (String) -> String = { it }         
          
 ) {
 
@@ -500,12 +509,12 @@ val context = LocalContext.current
 
             activeEmbed?.playlist?.let { hlsUrl ->
                 Spacer(Modifier.height(10.dp))
-                InlineVideoPlayer(playlistUrl = hlsUrl, thumbnailUrl = activeEmbed.thumbnail)
+                InlineVideoPlayer(playlistUrl = resolveMediaUrl(hlsUrl), thumbnailUrl = activeEmbed.thumbnail)
             }
             activeEmbed?.external?.let { ext ->
                 if (ext.uri.contains(".mp4") || ext.uri.contains("tenor.com")) {
                     Spacer(Modifier.height(10.dp))
-                    InlineVideoPlayer(playlistUrl = ext.uri, thumbnailUrl = ext.thumb, isGif = true)
+                    InlineVideoPlayer(playlistUrl = resolveMediaUrl(ext.uri), thumbnailUrl = ext.thumb, isGif = true)
                 } else {
                     Spacer(Modifier.height(10.dp))
                     val domain = remember(ext.uri) {
