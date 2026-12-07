@@ -77,7 +77,15 @@ private fun applyLikeAll(
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+             val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+     enableEdgeToEdge(
+         statusBarStyle = if (isNight) {
+             androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+         } else {
+             androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+         }
+     )
+
         super.onCreate(savedInstanceState)
                 val crashFile = File(filesDir, "last_crash.txt")
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -618,6 +626,8 @@ fun BskyApp() {
                                 ProfileScreen(
                                     prof = entry?.profile ?: prevRoute.author,
                                     posts = tabData?.posts ?: emptyList(),
+                                                                 tabsPosts = entry?.tabs?.mapValues { it.value.posts } ?: emptyMap(),
+
                                     selectedTab = entry?.selectedTab ?: 0,
                                     loading = false,
                                     hasMore = tabData?.cursor != null,
