@@ -300,6 +300,7 @@ fun ProfileScreen(
                             }
                         }
                     }
+                }
 
                                 Column(
                     Modifier
@@ -440,7 +441,6 @@ onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
 
 text = { Text(title, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium) }
 )
-}
 }
 }
 }
