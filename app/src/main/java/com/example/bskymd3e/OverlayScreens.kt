@@ -58,6 +58,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.layout.onGloballyPositioned
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -109,21 +110,30 @@ fun ProfileScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
-    val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
-    val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
-LaunchedEffect(selectedTab) {
-    if (pagerState.currentPage != selectedTab) pagerState.animateScrollToPage(selectedTab)
-}
-LaunchedEffect(pagerState.settledPage) {
-    if (pagerState.settledPage != selectedTab) onSelectTab(pagerState.settledPage)
-}
+     val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
+ val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
+ val pageListStates = remember { List(4) { LazyListState() } }
+ val activePageState = pageListStates[pagerState.currentPage]
+ LaunchedEffect(selectedTab) {
+     if (pagerState.currentPage != selectedTab) pagerState.animateScrollToPage(selectedTab)
+ }
+ LaunchedEffect(pagerState.settledPage) {
+     if (pagerState.settledPage != selectedTab) onSelectTab(pagerState.settledPage)
+ }
 
-    val topBarSolidFraction by remember {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / 240f).coerceIn(0f, 1f)
-        }
-    }
+ val headerCollapsePx by remember {
+     derivedStateOf {
+         if (activePageState.firstVisibleItemIndex > 0) 750f
+         else activePageState.firstVisibleItemScrollOffset.toFloat().coerceIn(0f, 750f)
+     }
+ }
+ val topBarSolidFraction by remember {
+     derivedStateOf { (headerCollapsePx / 240f).coerceIn(0f, 1f) }
+ }
+ val showScrollToTop by remember {
+     derivedStateOf { activePageState.firstVisibleItemIndex > 1 || activePageState.firstVisibleItemScrollOffset > 300 }
+ }
+
     val showScrollToTop by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 300 }
     }
@@ -199,18 +209,66 @@ LaunchedEffect(pagerState.settledPage) {
          modifier = Modifier.fillMaxSize()
      ) {
 
-                                    LazyColumn(         
-                                
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                    contentPadding = PaddingValues(bottom = 88.dp)
+                                                    var headerHeightPx by remember { mutableIntStateOf(0) }
+                val collapseOffsetPx = headerCollapsePx.coerceAtMost(headerHeightPx.toFloat().coerceAtLeast(0f))
+
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize()
+                ) { page ->
+                    val pagePosts = if (page == selectedTab) posts else (tabsPosts[page] ?: emptyList())
+                    val pageState = pageListStates[page]
+                    val topSpacerDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+                        (headerHeightPx + 48.dp.roundToPx()).toDp()
+                    }
+                    LazyColumn(
+                        state = pageState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        contentPadding = PaddingValues(top = topSpacerDp, bottom = 88.dp)
+                    ) {
+                        itemsIndexed(pagePosts, key = { _, it -> "${page}_${it.post.uri}" }, contentType = { _, _ -> "post" }) { idx, item ->
+                            if (page == selectedTab && idx >= pagePosts.size - 4 && hasMore && !loading) {
+                                LaunchedEffect(idx, page) { onLoadMore() }
+                            }
+                            Box(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
+                                PostCard(
+                                    post = item.post,
+                                    repostedBy = item.reason?.by,
+                                    onRepostAuthorClick = { item.reason?.by?.let { if (it.did != prof.did) onAuthorClick(it) } },
+                                    onAuthorClick = { if (item.post.author.did != prof.did) onAuthorClick(item.post.author) },
+                                    onPostClick = { onPostClick(item.post) },
+                                    onImageClick = onImageClick,
+                                    onLikeClick = { onLikeClick(item.post) },
+                                    onQuoteClick = onQuoteClick,
+                                    onMentionClick = onMentionClick,
+                                    onHashtagClick = onHashtagClick
+                                )
+                            }
+                        }
+                        if (loading && page == selectedTab && pagePosts.isNotEmpty()) {
+                            item {
+                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    LoadingIndicator(modifier = Modifier.size(36.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { translationY = -collapseOffsetPx }
                 ) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.background)
+                            .onGloballyPositioned { headerHeightPx = it.size.height }
+                    ) {
 
-
-
-                    item(key = "profile_header") {
                         Column(Modifier.fillMaxWidth()) {
                             Box(Modifier.fillMaxWidth().height(176.dp)) {
                                 Box(
@@ -317,7 +375,7 @@ onHashtagClick = onHashtagClick
 }
 }
 }
-stickyHeader(key = "profile_tabs") {
+{
 Column(
 Modifier
 .fillMaxWidth()
@@ -337,52 +395,6 @@ onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
 
 text = { Text(title, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium) }
 )
-}
-}
-}
-}
-                    item(key = "profile_pager") {
-                        HorizontalPager(
-                            state = pagerState,
-                            verticalAlignment = Alignment.Top,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { page ->
-                            val pagePosts = if (page == selectedTab) posts else (tabsPosts[page] ?: emptyList())
-                            if (pagePosts.isEmpty() && loading) {
-                                Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
-                                    LoadingIndicator(modifier = Modifier.size(40.dp))
-                                }
-                            } else {
-                                Column(Modifier.fillMaxWidth()) {
-                                    pagePosts.forEachIndexed { idx, item ->
-                                        if (page == selectedTab && idx >= pagePosts.size - 4 && hasMore && !loading) {
-                                            LaunchedEffect(idx, page) { onLoadMore() }
-                                        }
-                                        Box(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
-                                            PostCard(
-                                                post = item.post,
-                                                repostedBy = item.reason?.by,
-                                                onRepostAuthorClick = { item.reason?.by?.let { if (it.did != prof.did) onAuthorClick(it) } },
-                                                onAuthorClick = { if (item.post.author.did != prof.did) onAuthorClick(item.post.author) },
-                                                onPostClick = { onPostClick(item.post) },
-                                                onImageClick = onImageClick,
-                                                onLikeClick = { onLikeClick(item.post) },
-                                                onQuoteClick = onQuoteClick,
-                                                onMentionClick = onMentionClick,
-                                                onHashtagClick = onHashtagClick
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-
-if (loading && posts.isNotEmpty()) {
-item {
-Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-LoadingIndicator(modifier = Modifier.size(36.dp))
 }
 }
 }
