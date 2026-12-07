@@ -117,7 +117,6 @@ fun ProfileScreen(
     val pullState = rememberPullToRefreshState()
     val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
     val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
-    val pageListStates = List(4) { page ->
         androidx.compose.runtime.saveable.rememberSaveable(prof.did, page, saver = LazyListState.Saver) {
             LazyListState()
         }
@@ -430,7 +429,7 @@ Column(
     Modifier
         .fillMaxWidth()
         .onGloballyPositioned { tabsHeightPx = it.size.height }
-        .background(MaterialTheme.colorScheme.background.copy(alpha = if (topBarSolidFraction > 0.1f) 0.88f else 1f))
+        .background(MaterialTheme.colorScheme.background.copy(alpha = if (topBarSolidFraction > 0.1f) 0.94f else 1f))
 ) {
 
 
