@@ -449,6 +449,7 @@ val context = LocalContext.current
                         )
                     }
                 }
+             }
             if (showFollowButton) {
                 FilledTonalButton(
                     onClick = onFollowClick,
