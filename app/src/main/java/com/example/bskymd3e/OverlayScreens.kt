@@ -114,26 +114,60 @@ fun ProfileScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
-     val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
- val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
- val pageListStates = remember { List(4) { LazyListState() } }
- val activePageState = pageListStates[pagerState.currentPage]
- LaunchedEffect(selectedTab) {
-     if (pagerState.currentPage != selectedTab) pagerState.animateScrollToPage(selectedTab)
- }
- LaunchedEffect(pagerState.settledPage) {
-     if (pagerState.settledPage != selectedTab) onSelectTab(pagerState.settledPage)
- }
+         val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
+    val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
+    val pageListStates = remember { List(4) { LazyListState() } }
+    val activePageState = pageListStates[pagerState.currentPage]
+    LaunchedEffect(selectedTab) {
+        if (pagerState.currentPage != selectedTab) pagerState.animateScrollToPage(selectedTab)
+    }
+    LaunchedEffect(pagerState.settledPage) {
+        if (pagerState.settledPage != selectedTab) onSelectTab(pagerState.settledPage)
+    }
 
- val headerCollapsePx by remember {
-     derivedStateOf {
-         if (activePageState.firstVisibleItemIndex > 0) 750f
-         else activePageState.firstVisibleItemScrollOffset.toFloat().coerceIn(0f, 750f)
-     }
- }
- val topBarSolidFraction by remember {
-     derivedStateOf { (headerCollapsePx / 240f).coerceIn(0f, 1f) }
- }
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    var headerOffsetPx by remember { mutableFloatStateOf(0f) }
+    val maxCollapsePx = (headerHeightPx - topBarHeightPx).coerceAtLeast(0).toFloat()
+
+    val nestedScrollConnection = remember(maxCollapsePx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (maxCollapsePx <= 0f) return Offset.Zero
+                val delta = available.y
+                if (delta < 0f && headerOffsetPx > -maxCollapsePx) {
+                    val newOffset = (headerOffsetPx + delta).coerceIn(-maxCollapsePx, 0f)
+                    val consumed = newOffset - headerOffsetPx
+                    headerOffsetPx = newOffset
+                    return Offset(0f, consumed)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (maxCollapsePx <= 0f) return Offset.Zero
+                val delta = available.y
+                if (delta > 0f && headerOffsetPx < 0f) {
+                    val newOffset = (headerOffsetPx + delta).coerceIn(-maxCollapsePx, 0f)
+                    val used = newOffset - headerOffsetPx
+                    headerOffsetPx = newOffset
+                    return Offset(0f, used)
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    val topBarSolidFraction by remember(maxCollapsePx) {
+        derivedStateOf {
+            if (maxCollapsePx <= 0f) 0f
+            else (-headerOffsetPx / (maxCollapsePx * 0.65f)).coerceIn(0f, 1f)
+        }
+    }
+    val showScrollToTop by remember {
+        derivedStateOf { activePageState.firstVisibleItemIndex > 1 || activePageState.firstVisibleItemScrollOffset > 300 || headerOffsetPx < -120f }
+    }
+
  
     val showScrollToTop by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 300 }
@@ -165,11 +199,14 @@ fun ProfileScreen(
     }
 
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
+     Scaffold(
+     modifier = Modifier.fillMaxSize().nestedScroll(nestedScrollConnection),
         topBar = {
             TopAppBar(
-                modifier = Modifier,
+                modifier = Modifier
+                        .onGloballyPositioned { topBarHeightPx = it.size.height }
+                        .background(MaterialTheme.colorScheme.background.copy(alpha = topBarSolidFraction * 0.97f)),
+
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 navigationIcon = {
@@ -210,8 +247,9 @@ fun ProfileScreen(
          modifier = Modifier.fillMaxSize()
      ) {
 
-                                                    var headerHeightPx by remember { mutableIntStateOf(0) }
-                val collapseOffsetPx = headerCollapsePx.coerceAtMost(headerHeightPx.toFloat().coerceAtLeast(0f))
+                                var headerHeightPx by remember { mutableIntStateOf(0) }
+                                val collapseOffsetPx = (-headerOffsetPx).coerceIn(0f, maxCollapsePx)
+
 
                 HorizontalPager(
                     state = pagerState,
@@ -219,9 +257,11 @@ fun ProfileScreen(
                 ) { page ->
                     val pagePosts = if (page == selectedTab) posts else (tabsPosts[page] ?: emptyList())
                     val pageState = pageListStates[page]
-                    val topSpacerDp = with(androidx.compose.ui.platform.LocalDensity.current) {
-                        (headerHeightPx + 48.dp.roundToPx()).toDp()
+                    
+                                        val topSpacerDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+                        (headerHeightPx + 48.dp.roundToPx() - collapseOffsetPx.toInt()).coerceAtLeast(topBarHeightPx + 48.dp.roundToPx()).toDp()
                     }
+
                     LazyColumn(
                         state = pageState,
                         modifier = Modifier
@@ -378,8 +418,7 @@ onHashtagClick = onHashtagClick
 Column(
 Modifier
 .fillMaxWidth()
-.background(MaterialTheme.colorScheme.background.copy(alpha = if (topBarSolidFraction > 0.1f) 0.90f else 1f))
-.padding(top = innerPadding.calculateTopPadding() * topBarSolidFraction)
+.background(MaterialTheme.colorScheme.background.copy(alpha = if (topBarSolidFraction > 0.1f) 0.94f else 1f))
 ) {
 
 PrimaryScrollableTabRow(
@@ -416,7 +455,7 @@ LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(48.dp))
 
 if (showScrollToTop) {
 SmallFloatingActionButton(
-onClick = { coroutineScope.launch { listState.animateScrollToItem(0) } },
+onClick = { coroutineScope.launch { headerOffsetPx = 0f; activePageState.animateScrollToItem(0) } },
 containerColor = MaterialTheme.colorScheme.secondaryContainer,
 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
 modifier = Modifier
