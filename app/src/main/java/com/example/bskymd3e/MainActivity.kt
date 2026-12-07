@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded
+import androidx.compose.material3.
+import androidx.compose.runtime.
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,13 +27,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import io.ktor.client.*
-import io.ktor.client.call.*
-import io.ktor.client.engine.android.*
-import io.ktor.client.plugins.contentnegotiation.*
-import io.ktor.client.request.*
-import io.ktor.http.*
-import io.ktor.serialization.kotlinx.json.*
+import io.ktor.client.
+import io.ktor.client.call.
+import io.ktor.client.engine.android.
+import io.ktor.client.plugins.contentnegotiation.
+import io.ktor.client.request.
+import io.ktor.http.
+import io.ktor.serialization.kotlinx.json.
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +44,7 @@ import io.ktor.client.plugins.HttpTimeout
 
 sealed interface Route {
     data object Feed : Route
+    data object OfflineHub : Route
     data class Profile(val author: AuthorProfile) : Route
     data class Thread(val post: PostView) : Route
     data class Image(val url: String) : Route
@@ -120,6 +123,11 @@ class MainActivity : ComponentActivity() {
 fun BskyApp() {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("bsky", Context.MODE_PRIVATE) }
+    val offlineManager = remember { OfflineManager(ctx) }
+    val offlineBundle by offlineManager.bundle.collectAsState()
+    val offlineStatus by offlineManager.status.collectAsState()
+    val offlineSettings by offlineManager.settings.collectAsState()
+    var isOfflineMode by remember { mutableStateOf(false) }
     val base = "https" + "://bsky.social/xrpc/"
     val scope = rememberCoroutineScope()
         val client = remember {
@@ -231,6 +239,7 @@ fun BskyApp() {
             }
 
             posts = if (reset) res.feed else (posts + res.feed)
+            isOfflineMode = false
             cursor = res.cursor
             loading = false
         } catch (e: Exception) {
@@ -242,7 +251,15 @@ fun BskyApp() {
                     return@launch
                 }
             }
-            error = e.localizedMessage
+                        val saved = if (feedTab == 0) offlineBundle.followingPosts else offlineBundle.discoverPosts
+            if (saved.isNotEmpty()) {
+                posts = saved
+                cursor = null
+                isOfflineMode = true
+            } else {
+                error = e.localizedMessage
+            }
+
         }
     }
 
@@ -345,7 +362,12 @@ fun BskyApp() {
             while (cur?.post != null) { chain.add(0, cur.post); cur = cur.parent }
             threadParents = chain
             threadReplies = res.thread?.replies?.mapNotNull { it.post } ?: emptyList()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+            offlineBundle.threads[post.uri]?.let { snap ->
+                threadParents = snap.parents
+                threadReplies = snap.replies
+            }
+        }
     }
 
             fun likePost(s: SessionResponse, post: PostView) = scope.launch {
@@ -551,7 +573,13 @@ fun BskyApp() {
     }
 
 
-        LaunchedEffect(session?.did, tab) { session?.let { loadFeed(it, tab, true) } }
+            LaunchedEffect(session?.did, tab) {
+        session?.let { s ->
+            loadFeed(s, tab, true)
+            offlineManager.syncNow(client, base, s, manual = false)
+        }
+    }
+
 
 
     if (session == null) {
@@ -585,6 +613,55 @@ fun BskyApp() {
     } else {
         val active = session!!
         val currentRoute = backStack.last()
+                val mainBottomBar: @Composable () -> Unit = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = currentRoute is Route.Feed,
+                    onClick = {
+                        if (currentRoute is Route.Feed) {
+                            scope.launch { feedListState.animateScrollToItem(0) }
+                        } else {
+                            goingBack = true
+                            backStack = listOf(Route.Feed)
+                        }
+                    },
+                    icon = { Icon(Icons.Rounded.Home, contentDescription = "Home") },
+                    label = { Text("Home") }
+                )
+                NavigationBarItem(
+                    selected = currentRoute is Route.Search,
+                    onClick = { if (currentRoute !is Route.Search) openSearch() },
+                    icon = { Icon(Icons.Rounded.Search, contentDescription = "Search") },
+                    label = { Text("Search") }
+                )
+                NavigationBarItem(
+                    selected = currentRoute is Route.OfflineHub,
+                    onClick = { if (currentRoute !is Route.OfflineHub) push(Route.OfflineHub) },
+                    icon = {
+                        Icon(
+                            imageVector = when {
+                                offlineStatus.syncing -> Icons.Rounded.CloudSync
+                                isOfflineMode || !offlineManager.isOnline() -> Icons.Rounded.CloudOff
+                                offlineStatus.postCount > 0 -> Icons.Rounded.CloudDone
+                                else -> Icons.Rounded.CloudDownload
+                            },
+                            contentDescription = "Offline Hub"
+                        )
+                    },
+                    label = { Text("Offline") }
+                )
+                NavigationBarItem(
+                    selected = currentRoute is Route.Profile && currentRoute.author.did == active.did,
+                    onClick = {
+                        val isMyProf = currentRoute is Route.Profile && currentRoute.author.did == active.did
+                        if (!isMyProf) openProfile(active, AuthorProfile(did = active.did, handle = active.handle))
+                    },
+                    icon = { Icon(Icons.Rounded.Person, contentDescription = "Profile") },
+                    label = { Text("Profile") }
+                )
+            }
+        }
+
                                     LaunchedEffect(currentRoute) {
                 if (currentRoute is Route.Thread) openThread(active, currentRoute.post, false)
             }
@@ -623,7 +700,8 @@ fun BskyApp() {
                                 onAuthorClick = {},
                                 onPostClick = {},
                                 onImageClick = {},
-                                onLikeClick = {}
+                                onLikeClick = {},
+                                bottomBar = mainBottomBar
                             )
                                                         is Route.Profile -> {
                                 val entry = profileCache[prevRoute.author.did.ifBlank { prevRoute.author.handle }]
@@ -694,7 +772,23 @@ fun BskyApp() {
                             onPostClick = {},
                             onImageClick = {},
                             onLikeClick = {},
-                            onFollowToggle = {}
+                            onFollowToggle = {},
+                            bottomBar = mainBottomBar
+                        )
+                        is Route.OfflineHub -> OfflineHubScreen(
+                            bundle = offlineBundle,
+                            status = offlineStatus,
+                            settings = offlineSettings,
+                            isOnline = offlineManager.isOnline(),
+                            onUpdateSettings = {},
+                            onSyncNow = {},
+                            onClearAll = {},
+                            onAuthorClick = {},
+                            onPostClick = {},
+                            onImageClick = {},
+                            onLikeClick = {},
+                            bottomBar = mainBottomBar
+                        )
                         )
 
                         }
@@ -879,7 +973,30 @@ AnimatedContent(
                                 val clean = actor.removePrefix("@")
                                 openProfile(active, AuthorProfile(did = if (clean.startsWith("did:")) clean else "", handle = clean))
                             },
-                            onHashtagClick = { tag -> openSearch(tag) }
+                            onHashtagClick = { tag -> openSearch(tag) },
+                            bottomBar = mainBottomBar
+                        )
+                        is Route.OfflineHub -> OfflineHubScreen(
+                            bundle = offlineBundle,
+                            status = offlineStatus,
+                            settings = offlineSettings,
+                            isOnline = offlineManager.isOnline(),
+                            onUpdateSettings = { offlineManager.updateSettings(it) },
+                            onSyncNow = { scope.launch { offlineManager.syncNow(client, base, active, manual = true) } },
+                            onClearAll = { offlineManager.clearAll() },
+                            onAuthorClick = { openProfile(active, it) },
+                            onPostClick = { openThread(active, it) },
+                            onImageClick = { push(Route.Image(it)) },
+                            onLikeClick = { likePost(active, it) },
+                            onQuoteClick = { openThread(active, it) },
+                            onMentionClick = { actor ->
+                                val clean = actor.removePrefix("@")
+                                openProfile(active, AuthorProfile(did = if (clean.startsWith("did:")) clean else "", handle = clean))
+                            },
+                            onHashtagClick = { tag -> openSearch(tag) },
+                            resolveMediaUrl = { offlineManager.resolveMediaUrl(it) },
+                            bottomBar = mainBottomBar
+                        )
 
                         )
 
