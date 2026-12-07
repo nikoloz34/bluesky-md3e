@@ -19,6 +19,7 @@ import kotlinx.serialization.Serializable
     val likeCount: Int = 0,
     val repostCount: Int = 0,
     val replyCount: Int = 0,
+    val indexedAt: String = "",
     val viewer: ViewerState? = null
 )
 
