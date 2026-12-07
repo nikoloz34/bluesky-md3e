@@ -423,6 +423,7 @@ onHashtagClick = onHashtagClick
 )
 }
 }
+}                            
 Column(
     Modifier
         .fillMaxWidth()
