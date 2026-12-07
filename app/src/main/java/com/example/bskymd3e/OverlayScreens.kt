@@ -81,6 +81,7 @@ private fun formatStatCount(n: Int): String = when {
     else -> n.toString()
 }
 
+    tabsPosts: Map<Int, List<FeedViewPost>> = emptyMap(),
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -207,29 +208,6 @@ LaunchedEffect(pagerState.settledPage) {
                     contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
 
-                            detectHorizontalDragGestures(
-                                onDragStart = { dragOffsetX = 0f },
-                                onHorizontalDrag = { _, dragAmount ->
-                                    dragOffsetX = (dragOffsetX + dragAmount * 0.55f).coerceIn(-180f, 180f)
-                                },
-                                onDragEnd = {
-                                    when {
-                                        dragOffsetX < -55f && selectedTab < tabs.lastIndex -> {
-                                            tabSlideOffset = 140f
-                                            onSelectTab(selectedTab + 1)
-                                        }
-                                        dragOffsetX > 55f && selectedTab > 0 -> {
-                                            tabSlideOffset = -140f
-                                            onSelectTab(selectedTab - 1)
-                                        }
-                                    }
-                                    dragOffsetX = 0f
-                                },
-                                onDragCancel = { dragOffsetX = 0f }
-                            )
-                        },
-                    contentPadding = PaddingValues(bottom = 88.dp)
-                ) {
 
 
                     item(key = "profile_header") {
@@ -363,11 +341,42 @@ text = { Text(title, fontWeight = if (selectedTab == index) FontWeight.Bold else
 }
 }
 }
-itemsIndexed(posts, key = { _, it -> "${selectedTab}_${it.post.uri}" }, contentType = { _, _ -> "post" }) { idx, item ->
-if (idx >= posts.size - 4 && hasMore && !loading) {
-LaunchedEffect(idx, selectedTab) { onLoadMore() }
-}
-Box(Modifier.padding(horizontal = 12.dp, vertical = 5.dp).graphicsLayer { translationX = animOffsetX }) {
+                    item(key = "profile_pager") {
+                        HorizontalPager(
+                            state = pagerState,
+                            verticalAlignment = Alignment.Top,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { page ->
+                            val pagePosts = if (page == selectedTab) posts else (tabsPosts[page] ?: emptyList())
+                            if (pagePosts.isEmpty() && loading) {
+                                Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
+                                    LoadingIndicator(modifier = Modifier.size(40.dp))
+                                }
+                            } else {
+                                Column(Modifier.fillMaxWidth()) {
+                                    pagePosts.forEachIndexed { idx, item ->
+                                        if (page == selectedTab && idx >= pagePosts.size - 4 && hasMore && !loading) {
+                                            LaunchedEffect(idx, page) { onLoadMore() }
+                                        }
+                                        Box(Modifier.padding(horizontal = 12.dp, vertical = 5.dp)) {
+                                            PostCard(
+                                                post = item.post,
+                                                repostedBy = item.reason?.by,
+                                                onRepostAuthorClick = { item.reason?.by?.let { if (it.did != prof.did) onAuthorClick(it) } },
+                                                onAuthorClick = { if (item.post.author.did != prof.did) onAuthorClick(item.post.author) },
+                                                onPostClick = { onPostClick(item.post) },
+                                                onImageClick = onImageClick,
+                                                onLikeClick = { onLikeClick(item.post) },
+                                                onQuoteClick = onQuoteClick,
+                                                onMentionClick = onMentionClick,
+                                                onHashtagClick = onHashtagClick
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
 
 PostCard(
 post = item.post,
