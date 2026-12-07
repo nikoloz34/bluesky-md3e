@@ -97,6 +97,8 @@ fun ProfileScreen(
     loading: Boolean,
     hasMore: Boolean,
     listState: LazyListState = rememberLazyListState(),
+    pageListStates: List<LazyListState> = remember { List(4) { LazyListState() } },
+    headerOffsetState: MutableFloatState = remember { mutableFloatStateOf(0f) },
     onLoadMore: () -> Unit,
     onRefresh: () -> Unit = {},
     onBack: () -> Unit,
@@ -113,8 +115,7 @@ fun ProfileScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
-         val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
-        val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
+    val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
     val pageListStates = List(4) { page ->
         androidx.compose.runtime.saveable.rememberSaveable(prof.did, page, saver = LazyListState.Saver) {
             LazyListState()
@@ -131,7 +132,7 @@ fun ProfileScreen(
     var headerHeightPx by remember { mutableIntStateOf(0) }
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     var tabsHeightPx by remember { mutableIntStateOf(0) }
-    var headerOffsetPx by androidx.compose.runtime.saveable.rememberSaveable(prof.did) { mutableFloatStateOf(0f) }
+    var headerOffsetPx by headerOffsetState
     val maxCollapsePx = (headerHeightPx - topBarHeightPx - tabsHeightPx).coerceAtLeast(0).toFloat()
 
     val nestedScrollConnection = remember(maxCollapsePx) {
@@ -320,7 +321,6 @@ fun ProfileScreen(
 
 
 
-                        Column(Modifier.fillMaxWidth()) {
                             Box(Modifier.fillMaxWidth().height(176.dp)) {
                                 Box(
                                     Modifier
