@@ -773,9 +773,9 @@ fun SearchScreen(
     onLikeClick: (PostView) -> Unit,
     onQuoteClick: (PostView) -> Unit = {},
     onFollowToggle: (AuthorProfile) -> Unit,
-        onMentionClick: (String) -> Unit = {},
-        onHashtagClick: (String) -> Unit = {}
-
+    onMentionClick: (String) -> Unit = {},
+    onHashtagClick: (String) -> Unit = {},
+    bottomBar: @Composable () -> Unit = {}
 ) {
     var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
@@ -808,6 +808,7 @@ fun SearchScreen(
     }
 
     Scaffold(
+        bottomBar = bottomBar,
         modifier = Modifier.fillMaxSize(),
         topBar = {
             Column(
