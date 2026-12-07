@@ -256,9 +256,10 @@ fun ProfileScreen(
                     val pagePosts = if (page == selectedTab) posts else (tabsPosts[page] ?: emptyList())
                     val pageState = pageListStates[page]
                     
-                        val topSpacerDp = with(androidx.compose.ui.platform.LocalDensity.current) {
-                        headerHeightPx.toDp()
+                                            val topSpacerDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+                        (headerHeightPx - collapseOffsetPx.toInt()).coerceAtLeast(topBarHeightPx + tabsHeightPx).toDp()
                     }
+
 
 
 
