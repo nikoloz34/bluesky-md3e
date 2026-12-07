@@ -217,15 +217,30 @@ fun BskyApp() {
             prefs.edit().putString("jwt", fresh.accessJwt).putString("did", fresh.did).putString("handle", fresh.handle).putString("refresh", fresh.refreshJwt).apply()
             session = fresh
             fresh
+                } catch (e: io.ktor.client.plugins.ClientRequestException) {
+            if (e.response.status.value in listOf(400, 401)) {
+                prefs.edit().clear().apply()
+                session = null
+            }
+            null
         } catch (_: Exception) {
-            prefs.edit().clear().apply()
-            session = null
+            // Network offline / timeout: keep saved session so Offline Mode works!
             null
         }
+
     }
 
     fun loadFeed(s: SessionResponse, feedTab: Int = tab, reset: Boolean = true, canRefresh: Boolean = true): kotlinx.coroutines.Job = scope.launch {
         if (loading && !reset) return@launch
+            if (!offlineManager.isOnline()) {
+            val saved = if (feedTab == 0) offlineBundle.followingPosts else offlineBundle.discoverPosts
+            posts = saved
+            cursor = null
+            isOfflineMode = true
+            loading = false
+            return@launch
+        }
+
         loading = true; error = null
         try {
             val endpoint = if (feedTab == 0) "app.bsky.feed.getTimeline" else "app.bsky.feed.getFeed"
