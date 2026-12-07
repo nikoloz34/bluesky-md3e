@@ -59,7 +59,11 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
-
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 
 @kotlin.OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -332,7 +336,29 @@ fun RichBskyText(
     )
 }
 
-
+fun formatPostTimestamp(iso: String, full: Boolean = false): String {
+    if (iso.isBlank()) return ""
+    val instant = runCatching { Instant.parse(iso) }.getOrNull() ?: return ""
+    val zone = ZoneId.systemDefault()
+    val zdt = instant.atZone(zone)
+    if (full) {
+        return DateTimeFormatter.ofPattern("h:mm a · MMM d, yyyy", Locale.US).format(zdt)
+    }
+    val now = Instant.now()
+    val diff = Duration.between(instant, now)
+    val mins = diff.toMinutes()
+    val hours = diff.toHours()
+    val days = diff.toDays()
+    val currentYear = now.atZone(zone).year
+    return when {
+        mins < 1 -> "now"
+        mins < 60 -> "${mins}m"
+        hours < 24 -> "${hours}h"
+        days < 7 -> "${days}d"
+        zdt.year == currentYear -> DateTimeFormatter.ofPattern("MMM d", Locale.US).format(zdt)
+        else -> DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US).format(zdt)
+    }
+}
 
 
 @Composable
@@ -341,9 +367,9 @@ fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> 
     repostedBy: AuthorProfile? = null,
     onRepostAuthorClick: () -> Unit = {},
     onMentionClick: (String) -> Unit = {},
-    onHashtagClick: (String) -> Unit = {}
+    onHashtagClick: (String) -> Unit = {},
+    showFullDate: Boolean = false         
          
-
 ) {
 
     val uriHandler = LocalUriHandler.current
@@ -402,8 +428,27 @@ val context = LocalContext.current
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(post.author.displayName?.ifBlank { post.author.handle } ?: post.author.handle, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("@${post.author.handle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+                val relTime = remember(post.record.createdAt, post.indexedAt) {
+                    formatPostTimestamp(post.record.createdAt.ifBlank { post.indexedAt }, full = false)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "@${post.author.handle}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (relTime.isNotBlank()) {
+                        Text(
+                            " · $relTime",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
             if (showFollowButton) {
                 FilledTonalButton(
                     onClick = onFollowClick,
@@ -555,13 +600,15 @@ val context = LocalContext.current
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val qTime = remember(quoted.value.createdAt) { formatPostTimestamp(quoted.value.createdAt, full = false) }
                         Text(
-                            text = "@${quoted.author.handle}",
+                            text = if (qTime.isNotBlank()) "@${quoted.author.handle} · $qTime" else "@${quoted.author.handle}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+
                     }
                                         if (quoted.value.text.isNotBlank()) {
                         RichBskyText(
@@ -596,6 +643,19 @@ val context = LocalContext.current
                 }
             }
         }
+            if (showFullDate) {
+                val fullTime = remember(post.record.createdAt, post.indexedAt) {
+                    formatPostTimestamp(post.record.createdAt.ifBlank { post.indexedAt }, full = true)
+                }
+                if (fullTime.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = fullTime,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
 
             Spacer(Modifier.height(10.dp))
