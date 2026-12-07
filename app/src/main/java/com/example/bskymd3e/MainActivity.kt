@@ -168,7 +168,10 @@ fun BskyApp() {
         val profile: AuthorProfile,
         val selectedTab: Int = 0,
         val tabs: Map<Int, ProfileTabData> = emptyMap(),
-        val listState: LazyListState
+        val listState: LazyListState,
+        val listState: LazyListState,
+        val pageListStates: List<LazyListState> = List(4) { LazyListState() },
+        val headerOffsetState: MutableFloatState = mutableFloatStateOf(0f)
     )
 
     var profileCache by remember { mutableStateOf<Map<String, ProfileCacheEntry>>(emptyMap()) }
@@ -307,9 +310,12 @@ fun BskyApp() {
             val prevPosts = if (reset) emptyList() else (latestEntry?.tabs?.get(activeTab)?.posts ?: emptyList())
             val mergedPosts = if (reset) feedRes.feed else (prevPosts + feedRes.feed).distinctBy { it.post.uri }
             val activeState = latestEntry?.listState ?: profileListState
+            val activePageStates = latestEntry?.pageListStates ?: List(4) { LazyListState() }
+            val activeHeaderState = latestEntry?.headerOffsetState ?: mutableFloatStateOf(0f)
             val updatedTabs = (latestEntry?.tabs ?: emptyMap()) + (activeTab to ProfileTabData(mergedPosts, feedRes.cursor))
             profileData = loadedProf
-            val nextCache = profileCache + (key to ProfileCacheEntry(loadedProf, activeTab, updatedTabs, activeState))
+            val nextCache = profileCache + (key to ProfileCacheEntry(loadedProf, activeTab, updatedTabs, activeState, activePageStates, activeHeaderState))
+
             profileCache = if (nextCache.size > 15) nextCache.toList().takeLast(15).toMap() else nextCache
         } catch (_: Exception) {
         } finally {
@@ -632,6 +638,9 @@ fun BskyApp() {
                                     loading = false,
                                     hasMore = tabData?.cursor != null,
                                     listState = entry?.listState ?: profileListState,
+                                    pageListStates = entry?.pageListStates ?: remember { List(4) { LazyListState() } },
+                                    headerOffsetState = entry?.headerOffsetState ?: remember { mutableFloatStateOf(0f) },
+
                                     onBack = {},
                                     onLoadMore = {},
                                     onPostClick = {},
@@ -750,10 +759,13 @@ AnimatedContent(
                             ProfileScreen(
                                 prof = entry?.profile ?: r.author,
                                 posts = tabData?.posts ?: emptyList(),
+                                tabsPosts = entry?.tabs?.mapValues { it.value.posts } ?: emptyMap(),
                                 selectedTab = activeTab,
                                 onSelectTab = { newTab -> openProfile(active, r.author, reset = true, pushRoute = false, tabIdx = newTab) },
                                 loading = loading,
                                 hasMore = tabData?.cursor != null,
+                                pageListStates = entry?.pageListStates ?: remember { List(4) { LazyListState() } },
+                                headerOffsetState = entry?.headerOffsetState ?: remember { mutableFloatStateOf(0f) },
                                 listState = entry?.listState ?: profileListState,
                                 onBack = { pop() },
                                 onLoadMore = { openProfile(active, r.author, reset = false, pushRoute = false, tabIdx = activeTab) },
