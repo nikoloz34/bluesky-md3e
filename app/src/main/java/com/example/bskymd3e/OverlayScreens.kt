@@ -563,7 +563,8 @@ fun ThreadScreen(
                                 onLikeClick = { onLikeClick(rep) },
                                 onQuoteClick = onQuoteClick,
                                 onMentionClick = onMentionClick,
-                                onHashtagClick = onHashtagClick
+                                onHashtagClick = onHashtagClick,
+                                showFullDate = true
                             )
                         }
 
