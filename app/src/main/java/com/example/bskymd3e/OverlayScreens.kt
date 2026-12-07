@@ -116,6 +116,7 @@ fun ProfileScreen(
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
     val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
+    val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
     val pageListStates = List(4) { page ->
         androidx.compose.runtime.saveable.rememberSaveable(prof.did, page, saver = LazyListState.Saver) {
             LazyListState()
@@ -476,7 +477,6 @@ modifier = Modifier
 .padding(start = 16.dp, bottom = 16.dp)
 ) {
 Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Scroll to top")
-}
 }
 }
 }
