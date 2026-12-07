@@ -114,8 +114,12 @@ fun ProfileScreen(
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
          val tabs = remember { listOf("Posts", "Replies", "Media", "Videos") }
-    val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
-    val pageListStates = remember { List(4) { LazyListState() } }
+        val pagerState = rememberPagerState(initialPage = selectedTab) { tabs.size }
+    val pageListStates = List(4) { page ->
+        androidx.compose.runtime.saveable.rememberSaveable(prof.did, page, saver = LazyListState.Saver) {
+            LazyListState()
+        }
+    }
     val activePageState = pageListStates[pagerState.currentPage]
     LaunchedEffect(selectedTab) {
         if (pagerState.currentPage != selectedTab) pagerState.animateScrollToPage(selectedTab)
@@ -124,10 +128,10 @@ fun ProfileScreen(
         if (pagerState.settledPage != selectedTab) onSelectTab(pagerState.settledPage)
     }
 
-        var headerHeightPx by remember { mutableIntStateOf(0) }
+    var headerHeightPx by remember { mutableIntStateOf(0) }
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     var tabsHeightPx by remember { mutableIntStateOf(0) }
-    var headerOffsetPx by remember { mutableFloatStateOf(0f) }
+    var headerOffsetPx by androidx.compose.runtime.saveable.rememberSaveable(prof.did) { mutableFloatStateOf(0f) }
     val maxCollapsePx = (headerHeightPx - topBarHeightPx - tabsHeightPx).coerceAtLeast(0).toFloat()
 
     val nestedScrollConnection = remember(maxCollapsePx) {
@@ -200,12 +204,12 @@ fun ProfileScreen(
 
 
      Scaffold(
-     modifier = Modifier.fillMaxSize().nestedScroll(nestedScrollConnection),
+     modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 modifier = Modifier
                         .onGloballyPositioned { topBarHeightPx = it.size.height }
-                        .background(MaterialTheme.colorScheme.background.copy(alpha = topBarSolidFraction * 0.88f)),
+                        .background(MaterialTheme.colorScheme.background.copy(alpha = topBarSolidFraction * 0.94f)),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 navigationIcon = {
@@ -251,7 +255,9 @@ fun ProfileScreen(
 
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                    .nestedScroll(nestedScrollConnection)
                 ) { page ->
                     val pagePosts = if (page == selectedTab) posts else (tabsPosts[page] ?: emptyList())
                     val pageState = pageListStates[page]
