@@ -1150,7 +1150,7 @@ if (status.syncing) {
                                     FilterChip(
                                         selected = settings.dataCapMb == cap,
                                         onClick = { onUpdateSettings(settings.copy(dataCapMb = cap)) },
-                                        label = { Text(if (cap >= 1024) "1 GB" else "${cap}M", maxLines = 1) },
+                                        label = { Text(if (cap >= 1024) "1G" else "${cap}M", maxLines = 1, softWrap = false) },
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
