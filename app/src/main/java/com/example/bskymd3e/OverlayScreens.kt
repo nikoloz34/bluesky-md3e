@@ -127,8 +127,8 @@ fun ProfileScreen(
     var headerHeightPx by remember { mutableIntStateOf(0) }
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     var headerOffsetPx by remember { mutableFloatStateOf(0f) }
-    val maxCollapsePx = (headerHeightPx - topBarHeightPx).coerceAtLeast(0).toFloat()
-
+     val tabsHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.roundToPx() }
+     val maxCollapsePx = (headerHeightPx - topBarHeightPx - tabsHeightPx).coerceAtLeast(0).toFloat()
         val nestedScrollConnection = remember(maxCollapsePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -146,19 +146,7 @@ fun ProfileScreen(
     }
 
 
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (maxCollapsePx <= 0f) return Offset.Zero
-                val delta = available.y
-                if (delta > 0f && headerOffsetPx < 0f) {
-                    val newOffset = (headerOffsetPx + delta).coerceIn(-maxCollapsePx, 0f)
-                    val used = newOffset - headerOffsetPx
-                    headerOffsetPx = newOffset
-                    return Offset(0f, used)
-                }
-                return Offset.Zero
-            }
-        }
-    }
+            
 
     val topBarSolidFraction by remember(maxCollapsePx) {
         derivedStateOf {
@@ -254,9 +242,10 @@ fun ProfileScreen(
                     val pagePosts = if (page == selectedTab) posts else (tabsPosts[page] ?: emptyList())
                     val pageState = pageListStates[page]
                     
-                                                         val topSpacerDp = with(androidx.compose.ui.platform.LocalDensity.current) {
-                     (headerHeightPx + 48.dp.roundToPx()).toDp()
-                 }
+                        val topSpacerDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+                        headerHeightPx.toDp()
+                    }
+
 
 
                     LazyColumn(
@@ -295,18 +284,19 @@ fun ProfileScreen(
                     }
                 }
 
-                Column(
+                                Column(
                     Modifier
                         .fillMaxWidth()
+                        .onGloballyPositioned { headerHeightPx = it.size.height }
                         .graphicsLayer { translationY = -collapseOffsetPx }
                 ) {
-                                        Column(
+                    Column(
                         Modifier
                             .fillMaxWidth()
-                            .onGloballyPositioned { headerHeightPx = it.size.height }
                             .graphicsLayer { alpha = (1f - topBarSolidFraction * 1.35f).coerceIn(0f, 1f) }
                             .background(MaterialTheme.colorScheme.background.copy(alpha = (1f - topBarSolidFraction).coerceIn(0f, 1f)))
                     ) {
+
 
 
                         Column(Modifier.fillMaxWidth()) {
