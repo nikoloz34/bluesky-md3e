@@ -426,6 +426,7 @@ text = { Text(title, fontWeight = if (selectedTab == index) FontWeight.Bold else
 }
 }
 }
+}                    
 if (loading && posts.isEmpty()) {
 LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(48.dp))
 }
