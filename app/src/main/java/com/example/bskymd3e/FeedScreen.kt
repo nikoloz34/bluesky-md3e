@@ -93,8 +93,7 @@ fun FeedScreen(
    resolveMediaUrl: (String) -> String = { it },
  bottomBar: @Composable () -> Unit = {}
 ) {
-
-) {
+    
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
@@ -123,9 +122,8 @@ fun FeedScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onSearchClick) { Icon(Icons.Rounded.Search, "Search") }
-                    IconButton(onClick = onProfileClick) { Icon(Icons.Rounded.Person, "My Profile") }
-                    IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Rounded.Logout, "Logout") }
+                 IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Rounded.Logout, "Logout") }
+
                 }
             )
         }
@@ -160,6 +158,30 @@ fun FeedScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                     if (isOfflineMode) {
+                     item(key = "offline_banner") {
+                         Surface(
+                             shape = RoundedCornerShape(16.dp),
+                             color = MaterialTheme.colorScheme.secondaryContainer,
+                             modifier = Modifier.fillMaxWidth()
+                         ) {
+                             Row(
+                                 verticalAlignment = Alignment.CenterVertically,
+                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                             ) {
+                                 Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                                 val syncedLabel = remember(offlineSyncedAt) { formatPostTimestamp(offlineSyncedAt) }
+                                 Text(
+                                     text = if (syncedLabel.isNotBlank()) "Offline Mode · Synced $syncedLabel ago" else "Offline Mode · Showing saved posts",
+                                     style = MaterialTheme.typography.labelLarge,
+                                     color = MaterialTheme.colorScheme.onSecondaryContainer
+                                 )
+                             }
+                         }
+                     }
+                 }
+
                     itemsIndexed(posts, key = { idx, it -> "${idx}_${it.post.uri}" }, contentType = { _, _ -> "post" }) { idx, item ->
 
                         if (idx >= posts.size - 4 && hasMore && !loading) {
