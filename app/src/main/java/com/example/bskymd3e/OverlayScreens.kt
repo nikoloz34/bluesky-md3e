@@ -59,7 +59,6 @@ import androidx.activity.SystemBarStyle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -168,10 +167,6 @@ fun ProfileScreen(
         derivedStateOf { activePageState.firstVisibleItemIndex > 1 || activePageState.firstVisibleItemScrollOffset > 300 || headerOffsetPx < -120f }
     }
 
- 
-    val showScrollToTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 300 }
-    }
     val view = LocalView.current
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val useLightStatusIcons = darkTheme || topBarSolidFraction < 0.55f
