@@ -81,13 +81,13 @@ private fun formatStatCount(n: Int): String = when {
     else -> n.toString()
 }
 
-    tabsPosts: Map<Int, List<FeedViewPost>> = emptyMap(),
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun ProfileScreen(
     prof: AuthorProfile,
     posts: List<FeedViewPost>,
+    tabsPosts: Map<Int, List<FeedViewPost>> = emptyMap(),
     selectedTab: Int = 0,
     onSelectTab: (Int) -> Unit = {},
     loading: Boolean,
@@ -378,20 +378,7 @@ text = { Text(title, fontWeight = if (selectedTab == index) FontWeight.Bold else
                         }
                     }
 
-PostCard(
-post = item.post,
-repostedBy = item.reason?.by,
-onRepostAuthorClick = { item.reason?.by?.let { if (it.did != prof.did) onAuthorClick(it) } },
-onAuthorClick = { if (item.post.author.did != prof.did) onAuthorClick(item.post.author) },
-onPostClick = { onPostClick(item.post) },
-onImageClick = onImageClick,
-onLikeClick = { onLikeClick(item.post) },
-onQuoteClick = onQuoteClick,
-onMentionClick = onMentionClick,
-onHashtagClick = onHashtagClick
-)
-}
-}
+
 if (loading && posts.isNotEmpty()) {
 item {
 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
