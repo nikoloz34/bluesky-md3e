@@ -16,9 +16,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded
-import androidx.compose.material3.
-import androidx.compose.runtime.
+import androidx.compose.material.icons.rounded*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,13 +27,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import io.ktor.client.
-import io.ktor.client.call.
-import io.ktor.client.engine.android.
-import io.ktor.client.plugins.contentnegotiation.
-import io.ktor.client.request.
-import io.ktor.http.
-import io.ktor.serialization.kotlinx.json.
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.engine.android.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.request.*
+import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -789,7 +789,6 @@ fun BskyApp() {
                             onLikeClick = {},
                             bottomBar = mainBottomBar
                         )
-                        )
 
                         }
                     }
@@ -828,7 +827,7 @@ AnimatedContent(
                             onTabChange = { tab = it },
                             onLogout = { prefs.edit().clear().apply(); posts = emptyList(); cursor = null; session = null },                       
                             onLoadMore = { loadFeed(active, tab, false) },
-                            onRefresh = { loadFeed(active) },
+                            onRefresh = { loadFeed(active); scope.launch { offlineManager.syncNow(client, base, active, manual = false) } },),
                             onCompose = { composing = true },
                             onAuthorClick = { openProfile(active, it) },
                             onPostClick = { openThread(active, it) },
@@ -842,6 +841,10 @@ AnimatedContent(
                                 openProfile(active, AuthorProfile(did = if (clean.startsWith("did:")) clean else "", handle = clean))
                             },
                             onHashtagClick = { tag -> openSearch(tag) }
+                            isOfflineMode = isOfflineMode,
+                            offlineSyncedAt = offlineStatus.syncedAtIso,
+                            resolveMediaUrl = { offlineManager.resolveMediaUrl(it) },
+                            bottomBar = mainBottomBar
                         
 
                         )
@@ -998,7 +1001,6 @@ AnimatedContent(
                             bottomBar = mainBottomBar
                         )
 
-                        )
 
                         }
                                                         if (composing) {
