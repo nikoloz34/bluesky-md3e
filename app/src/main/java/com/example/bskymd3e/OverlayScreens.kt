@@ -426,7 +426,7 @@ Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Scroll to top")
 }
 }
 }
-
+}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThreadScreen(
