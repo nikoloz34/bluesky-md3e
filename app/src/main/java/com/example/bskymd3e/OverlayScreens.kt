@@ -130,10 +130,7 @@ fun ProfileScreen(
  val topBarSolidFraction by remember {
      derivedStateOf { (headerCollapsePx / 240f).coerceIn(0f, 1f) }
  }
- val showScrollToTop by remember {
-     derivedStateOf { activePageState.firstVisibleItemIndex > 1 || activePageState.firstVisibleItemScrollOffset > 300 }
- }
-
+ 
     val showScrollToTop by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 300 }
     }
@@ -374,8 +371,6 @@ onHashtagClick = onHashtagClick
 }
 }
 }
-}
-{
 Column(
 Modifier
 .fillMaxWidth()
