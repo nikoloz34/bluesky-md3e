@@ -124,17 +124,18 @@ fun ProfileScreen(
         if (pagerState.settledPage != selectedTab) onSelectTab(pagerState.settledPage)
     }
 
-    var headerHeightPx by remember { mutableIntStateOf(0) }
+        var headerHeightPx by remember { mutableIntStateOf(0) }
     var topBarHeightPx by remember { mutableIntStateOf(0) }
+    var tabsHeightPx by remember { mutableIntStateOf(0) }
     var headerOffsetPx by remember { mutableFloatStateOf(0f) }
-     val tabsHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.roundToPx() }
-     val maxCollapsePx = (headerHeightPx - topBarHeightPx - tabsHeightPx).coerceAtLeast(0).toFloat()
-        val nestedScrollConnection = remember(maxCollapsePx) {
+    val maxCollapsePx = (headerHeightPx - topBarHeightPx - tabsHeightPx).coerceAtLeast(0).toFloat()
+
+    val nestedScrollConnection = remember(maxCollapsePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (maxCollapsePx <= 0f) return Offset.Zero
                 val delta = available.y
-                if ((delta < 0f && headerOffsetPx > -maxCollapsePx) || (delta > 0f && headerOffsetPx < 0f)) {
+                if (delta < 0f && headerOffsetPx > -maxCollapsePx) {
                     val newOffset = (headerOffsetPx + delta).coerceIn(-maxCollapsePx, 0f)
                     val consumed = newOffset - headerOffsetPx
                     headerOffsetPx = newOffset
@@ -142,8 +143,21 @@ fun ProfileScreen(
                 }
                 return Offset.Zero
             }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (maxCollapsePx <= 0f) return Offset.Zero
+                val delta = available.y
+                if (delta > 0f && headerOffsetPx < 0f) {
+                    val newOffset = (headerOffsetPx + delta).coerceIn(-maxCollapsePx, 0f)
+                    val used = newOffset - headerOffsetPx
+                    headerOffsetPx = newOffset
+                    return Offset(0f, used)
+                }
+                return Offset.Zero
+            }
         }
     }
+
 
 
             
@@ -405,10 +419,12 @@ onHashtagClick = onHashtagClick
 }
 }
 Column(
-Modifier
-.fillMaxWidth()
-.background(MaterialTheme.colorScheme.background.copy(alpha = if (topBarSolidFraction > 0.1f) 0.94f else 1f))
+    Modifier
+        .fillMaxWidth()
+        .onGloballyPositioned { tabsHeightPx = it.size.height }
+        .background(MaterialTheme.colorScheme.background.copy(alpha = if (topBarSolidFraction > 0.1f) 0.88f else 1f))
 ) {
+
 
 PrimaryScrollableTabRow(
 selectedTabIndex = pagerState.currentPage,
