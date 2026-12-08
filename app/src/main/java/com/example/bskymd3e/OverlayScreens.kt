@@ -2,6 +2,9 @@ package com.example.bskymd3e
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -104,7 +107,7 @@ fun ProfileScreen(
     onBack: () -> Unit,
     showBackButton: Boolean = true,
     onPostClick: (PostView) -> Unit,
-    onImageClick: (String) -> Unit,
+    onImageClick: (List<String>, Int) -> Unit,
     onLikeClick: (PostView) -> Unit,
     onQuoteClick: (PostView) -> Unit = {},
     myDid: String = "",
@@ -492,7 +495,7 @@ fun ThreadScreen(
     onBack: () -> Unit,
     onAuthorClick: (AuthorProfile) -> Unit,
     onPostClick: (PostView) -> Unit,
-    onImageClick: (String) -> Unit,
+    onImageClick: (List<String>, Int) -> Unit,
     onLikeClick: (PostView) -> Unit,
     onSendReply: (String) -> Unit,
     onQuoteClick: (PostView) -> Unit = {},
@@ -580,34 +583,136 @@ fun ThreadScreen(
     }
 }
 
-@Composable
-fun FullScreenImageViewer(imageUrl: String, onClose: () -> Unit) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    scale = (scale * zoom).coerceIn(1f, 5f)
-                    offset = if (scale > 1f) offset + pan else Offset.Zero
-                }
-            }
-    ) {
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y)
-        )
-        FilledTonalIconButton(
-            onClick = onClose,
-            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
-        ) { Icon(Icons.Rounded.Close, "Close") }
-    }
-
+androidx.compose.foundation.gestures.detectVerticalDragGestures(
+onVerticalDrag = { change, dragAmount ->
+if (dragAmount > 0f || dismissOffsetY > 0f) {
+change.consume()
+dismissOffsetY = (dismissOffsetY + dragAmount).coerceAtLeast(0f)
 }
+},
+onDragEnd = {
+if (dismissOffsetY > 220f) {
+onClose()
+} else {
+dismissOffsetY = 0f
+}
+},
+onDragCancel = { dismissOffsetY = 0f }
+)
+}
+}
+.pointerInput(page) {
+androidx.compose.foundation.gestures.awaitEachGesture {
+var zoomChange = 1f
+var panChange = Offset.Zero
+var pastTouchSlop = false
+val touchSlop = viewConfiguration.touchSlop
+androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false)
+do {
+val event = awaitPointerEvent()
+val canceled = event.changes.any { it.isConsumed }
+if (!canceled) {
+val zoom = event.calculateZoom()
+val pan = event.calculatePan()
+if (!pastTouchSlop) {
+zoomChange *= zoom
+panChange += pan
+val centroidSize = event.calculateCentroidSize(useCurrent = false)
+val zoomMotion = kotlin.math.abs(1 - zoomChange) * centroidSize
+val panMotion = panChange.getDistance()
+if (zoomMotion > touchSlop || (scale > 1.02f && panMotion > touchSlop)) {
+pastTouchSlop = true
+}
+}
+if (pastTouchSlop) {
+if (zoom != 1f || scale > 1.02f) {
+scale = (scale * zoom).coerceIn(1f, 5f)
+offset = if (scale > 1.02f) offset + pan else Offset.Zero
+event.changes.forEach { it.consume() }
+}
+}
+}
+} while (event.changes.any { it.pressed })
+}
+}
+) {
+AsyncImage(
+model = urls[page],
+contentDescription = null,
+contentScale = ContentScale.Fit,
+modifier = Modifier
+.fillMaxSize()
+.graphicsLayer(
+scaleX = scale,
+scaleY = scale,
+translationX = offset.x,
+translationY = offset.y
+)
+)
+}
+}
+
+if (chromeVisible) {
+Row(
+verticalAlignment = Alignment.CenterVertically,
+horizontalArrangement = Arrangement.SpaceBetween,
+modifier = Modifier
+.align(Alignment.TopCenter)
+.fillMaxWidth()
+.statusBarsPadding()
+.padding(horizontal = 16.dp, vertical = 12.dp)
+) {
+if (urls.size > 1) {
+Surface(
+shape = CircleShape,
+color = Color.Black.copy(alpha = 0.6f)
+) {
+Text(
+text = "${pagerState.currentPage + 1} / ${urls.size}",
+color = Color.White,
+style = MaterialTheme.typography.labelLarge,
+fontWeight = FontWeight.SemiBold,
+modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+)
+}
+} else {
+Spacer(Modifier.width(1.dp))
+}
+FilledTonalIconButton(
+onClick = onClose,
+colors = IconButtonDefaults.filledTonalIconButtonColors(
+containerColor = Color.Black.copy(alpha = 0.6f),
+contentColor = Color.White
+)
+) {
+Icon(Icons.Rounded.Close, "Close")
+}
+}
+if (urls.size > 1) {
+Row(
+horizontalArrangement = Arrangement.spacedBy(6.dp),
+modifier = Modifier
+.align(Alignment.BottomCenter)
+.navigationBarsPadding()
+.padding(bottom = 20.dp)
+.background(Color.Black.copy(alpha = 0.5f), CircleShape)
+.padding(horizontal = 12.dp, vertical = 6.dp)
+) {
+repeat(urls.size) { idx ->
+val activeDot = pagerState.currentPage == idx
+Box(
+Modifier
+.size(if (activeDot) 8.dp else 6.dp)
+.clip(CircleShape)
+.background(if (activeDot) Color.White else Color.White.copy(alpha = 0.45f))
+)
+}
+}
+}
+}
+}
+}
+
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -775,7 +880,7 @@ fun SearchScreen(
     onSearch: (String, Int, Boolean) -> Unit,
     onAuthorClick: (AuthorProfile) -> Unit,
     onPostClick: (PostView) -> Unit,
-    onImageClick: (String) -> Unit,
+    onImageClick: (List<String>, Int) -> Unit,
     onLikeClick: (PostView) -> Unit,
     onQuoteClick: (PostView) -> Unit = {},
     onFollowToggle: (AuthorProfile) -> Unit,
