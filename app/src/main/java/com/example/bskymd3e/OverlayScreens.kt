@@ -220,9 +220,10 @@ fun ProfileScreen(
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             "Back",
-                            tint = if (topBarSolidFraction < 0.55f) Color.White else MaterialTheme.colorScheme.onSurface}
+                            tint = if (topBarSolidFraction < 0.55f) Color.White else MaterialTheme.colorScheme.onSurface
 
                         )
+                    }
                     }
                 },
                 title = {
@@ -826,16 +827,15 @@ fun SearchScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)
+                        .padding(start = if (showBackButton) 4.dp else 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)
+
                 ) {
                     if (showBackButton) {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                         }
                     }
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
+                
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
