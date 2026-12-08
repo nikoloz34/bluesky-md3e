@@ -12,16 +12,17 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.net.URL
-
 
 @Serializable
 data class OfflineThreadSnapshot(
@@ -74,6 +75,7 @@ class OfflineManager(private val ctx: Context) {
         saveVideos = prefs.getBoolean("save_videos", false),
         dataCapMb = prefs.getInt("data_cap_mb", 200)
     )
+
     private fun loadBundle(): OfflineBundle = runCatching {
         if (bundleFile.exists()) json.decodeFromString<OfflineBundle>(bundleFile.readText())
         else OfflineBundle()
@@ -149,33 +151,66 @@ class OfflineManager(private val ctx: Context) {
         _status.value = buildStatus(syncing = false, progress = 0f, text = "Offline storage cleared")
     }
 
-suspend fun syncNow(client: HttpClient, base: String, session: SessionResponse, manual: Boolean = false) {
+    suspend fun syncNow(client: HttpClient, base: String, session: SessionResponse, manual: Boolean = false) {
         if (_status.value.syncing) return
         if (!isOnline()) return
         if (!manual && (!_settings.value.autoSyncWifi || !isOnWifi())) return
 
         withContext(Dispatchers.IO) {
             try {
+                if (!manual) delay(2500)
+
+                val targetPerFeed = when {
+                    _settings.value.dataCapMb <= 50 -> 40
+                    _settings.value.dataCapMb <= 100 -> 60
+                    else -> 100
+                }
+                val maxThreads = when {
+                    _settings.value.dataCapMb <= 50 -> 20
+                    _settings.value.dataCapMb <= 100 -> 30
+                    else -> 45
+                }
+
+                suspend fun fetchPagedFeed(isDiscover: Boolean): List<FeedViewPost> {
+                    val acc = mutableListOf<FeedViewPost>()
+                    var pageCursor: String? = null
+                    while (acc.size < targetPerFeed) {
+                        val res: TimelineResponse = client.get(
+                            base + if (isDiscover) "app.bsky.feed.getFeed" else "app.bsky.feed.getTimeline"
+                        ) {
+                            header(HttpHeaders.Authorization, "Bearer ${session.accessJwt}")
+                            if (isDiscover) parameter("feed", "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot")
+                            parameter("limit", 50)
+                            if (pageCursor != null) parameter("cursor", pageCursor)
+                        }.body()
+                        acc.addAll(res.feed)
+                        pageCursor = res.cursor
+                        if (pageCursor == null || res.feed.isEmpty()) break
+                        yield()
+                    }
+                    return acc.distinctBy { it.post.uri }.take(targetPerFeed)
+                }
+
                 _status.value = buildStatus(true, 0.1f, "Downloading Following & Discover feeds...")
-                val following: TimelineResponse = client.get(base + "app.bsky.feed.getTimeline") {
-                    header(HttpHeaders.Authorization, "Bearer ${session.accessJwt}")
-                    parameter("limit", 30)
-                }.body()
+                val freshFollowing = fetchPagedFeed(isDiscover = false)
+                val freshDiscover = fetchPagedFeed(isDiscover = true)
 
-                val discover: TimelineResponse = client.get(base + "app.bsky.feed.getFeed") {
-                    header(HttpHeaders.Authorization, "Bearer ${session.accessJwt}")
-                    parameter("feed", "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot")
-                    parameter("limit", 30)
-                }.body()
+                val prevBundle = _bundle.value
+                val mergedFollowing = (freshFollowing + prevBundle.followingPosts)
+                    .distinctBy { it.post.uri }
+                    .take(targetPerFeed)
+                val mergedDiscover = (freshDiscover + prevBundle.discoverPosts)
+                    .distinctBy { it.post.uri }
+                    .take(targetPerFeed)
 
-                val allFeed = (following.feed + discover.feed).distinctBy { it.post.uri }
-                val threadTargets = allFeed.filter { it.post.replyCount > 0 }.take(15)
-                val threadMap = mutableMapOf<String, OfflineThreadSnapshot>()
+                val allFeed = (mergedFollowing + mergedDiscover).distinctBy { it.post.uri }
+                val threadTargets = allFeed.filter { it.post.replyCount > 0 }.take(maxThreads)
+                val threadMap = prevBundle.threads.toMutableMap()
 
                 threadTargets.forEachIndexed { idx, item ->
                     _status.value = buildStatus(
                         true,
-                        0.2f + (0.4f * (idx + 1).toFloat() / threadTargets.size.coerceAtLeast(1)),
+                        0.2f + (0.45f * (idx + 1).toFloat() / threadTargets.size.coerceAtLeast(1)),
                         "Saving threads (${idx + 1}/${threadTargets.size})..."
                     )
                     runCatching {
@@ -191,43 +226,44 @@ suspend fun syncNow(client: HttpClient, base: String, session: SessionResponse, 
                         val replies = tr.thread?.replies?.mapNotNull { it.post } ?: emptyList()
                         threadMap[item.post.uri] = OfflineThreadSnapshot(parents, replies)
                     }
+                    yield()
                 }
 
-                val newBundle = OfflineBundle(
-                    syncedAtIso = java.time.Instant.now().toString(),
-                    followingPosts = following.feed,
-                    discoverPosts = discover.feed,
-                    threads = threadMap
-                )
-                bundleFile.writeText(json.encodeToString(newBundle))
-                _bundle.value = newBundle
-
-                // Pre-fetch avatars & photos into Coil disk cache
-                _status.value = buildStatus(true, 0.7f, "Caching photos...")
-                val loader = SingletonImageLoader.get(ctx)
-                val imgUrls = buildSet {
-                    allFeed.forEach { item ->
-                        item.post.author.avatar?.let { add(it) }
-                        val emb = item.post.embed?.media ?: item.post.embed
-                        emb?.images?.forEach {
-                            if (it.thumb.isNotBlank()) add(it.thumb)
-                            if (it.fullsize.isNotBlank()) add(it.fullsize)
-                        }
-                        emb?.thumbnail?.let { if (it.isNotBlank()) add(it) }
-                        emb?.external?.thumb?.let { if (it.isNotBlank()) add(it) }
-                    }
-                }
-                imgUrls.forEach { url ->
-                    runCatching {
-                        loader.execute(ImageRequest.Builder(ctx).data(url).build())
-                    }
-                }
-
-                // Optional video/GIF caching within Data Cap
-                if (_settings.value.saveVideos) {
-                    val capBytes = _settings.value.dataCapMb.toLong() * 1024L * 1024L
-                    val videoUrls = buildSet {
-                      allFeed.forEach { item ->
+                val validUris = allFeed.map { it.post.uri }.toSet()
+val trimmedThreads = threadMap.filterKeys { it in validUris }
+val newBundle = OfflineBundle(
+syncedAtIso = java.time.Instant.now().toString(),
+followingPosts = mergedFollowing,
+discoverPosts = mergedDiscover,
+threads = trimmedThreads
+)
+bundleFile.writeText(json.encodeToString(newBundle))
+_bundle.value = newBundle
+// Thumbnail-first photo caching into Coil disk cache
+_status.value = buildStatus(true, 0.7f, "Caching photos...")
+val loader = SingletonImageLoader.get(ctx)
+val imgUrls = buildSet {
+allFeed.forEach { item ->
+item.post.author.avatar?.let { add(it) }
+val emb = item.post.embed?.media ?: item.post.embed
+emb?.images?.forEach {
+if (it.thumb.isNotBlank()) add(it.thumb)
+}
+emb?.thumbnail?.let { if (it.isNotBlank()) add(it) }
+emb?.external?.thumb?.let { if (it.isNotBlank()) add(it) }
+}
+}
+imgUrls.forEach { url ->
+runCatching {
+loader.execute(ImageRequest.Builder(ctx).data(url).build())
+}
+yield()
+}
+// Optional video/GIF caching within Data Cap
+if (_settings.value.saveVideos) {
+val capBytes = _settings.value.dataCapMb.toLong() * 1024L * 1024L
+val videoUrls = buildSet {
+allFeed.forEach { item ->
 val emb = item.post.embed?.media ?: item.post.embed
 emb?.external?.uri?.let { u ->
 if (u.contains(".mp4") || u.contains("tenor.com")) add(u)
@@ -237,7 +273,11 @@ emb?.playlist?.let { p -> if (p.endsWith(".mp4")) add(p) }
 }
 videoUrls.forEachIndexed { idx, vUrl ->
 if (calcUsedBytes() < capBytes) {
-_status.value = buildStatus(true, 0.85f + (0.15f * (idx + 1).toFloat() / videoUrls.size.coerceAtLeast(1)), "Saving videos...")
+_status.value = buildStatus(
+true,
+0.85f + (0.15f * (idx + 1).toFloat() / videoUrls.size.coerceAtLeast(1)),
+"Saving videos..."
+)
 runCatching {
 val target = File(mediaDir, "${vUrl.hashCode().toUInt()}.bin")
 if (!target.exists() || target.length() == 0L) {
@@ -246,9 +286,11 @@ target.outputStream().use { output -> input.copyTo(output) }
 }
 }
 }
+yield()
 }
 }
 }
+
 enforceDataCap()
 _status.value = buildStatus(false, 1f, "Offline pack up to date")
 } catch (e: Exception) {
@@ -257,3 +299,4 @@ _status.value = buildStatus(false, 0f, "Sync paused: ${e.localizedMessage ?: "ne
 }
 }
 }
+
