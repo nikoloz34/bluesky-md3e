@@ -1380,7 +1380,7 @@ if (status.syncing) {
                         }
                      }
                 }
-
+            }
             item(key = "offline_feed_tabs") {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     SegmentedButton(
