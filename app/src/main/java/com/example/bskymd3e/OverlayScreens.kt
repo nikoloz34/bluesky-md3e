@@ -102,6 +102,7 @@ fun ProfileScreen(
     onLoadMore: () -> Unit,
     onRefresh: () -> Unit = {},
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
     onPostClick: (PostView) -> Unit,
     onImageClick: (String) -> Unit,
     onLikeClick: (PostView) -> Unit,
@@ -210,6 +211,8 @@ fun ProfileScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 navigationIcon = {
+                    if (showBackButton) {
+
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier.padding(start = 4.dp).background(Color.Black.copy(alpha = (1f - topBarSolidFraction) * 0.42f), CircleShape)
@@ -217,7 +220,8 @@ fun ProfileScreen(
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             "Back",
-                            tint = if (topBarSolidFraction < 0.55f) Color.White else MaterialTheme.colorScheme.onSurface
+                            tint = if (topBarSolidFraction < 0.55f) Color.White else MaterialTheme.colorScheme.onSurface}
+
                         )
                     }
                 },
@@ -766,6 +770,7 @@ fun SearchScreen(
     hasMoreActors: Boolean,
     myDid: String,
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
     onSearch: (String, Int, Boolean) -> Unit,
     onAuthorClick: (AuthorProfile) -> Unit,
     onPostClick: (PostView) -> Unit,
@@ -823,6 +828,11 @@ fun SearchScreen(
                         .fillMaxWidth()
                         .padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)
                 ) {
+                    if (showBackButton) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        }
+                    }
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
