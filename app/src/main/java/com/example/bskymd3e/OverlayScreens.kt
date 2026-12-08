@@ -1214,7 +1214,7 @@ fun OfflineHubScreen(
     onClearAll: () -> Unit,
     onAuthorClick: (AuthorProfile) -> Unit,
     onPostClick: (PostView) -> Unit,
-    onImageClick: (String) -> Unit,
+    onImageClick: (List<String>, Int) -> Unit,
     onLikeClick: (PostView) -> Unit,
     onQuoteClick: (PostView) -> Unit = {},
     onMentionClick: (String) -> Unit = {},
