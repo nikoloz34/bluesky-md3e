@@ -921,6 +921,7 @@ AnimatedContent(
                                 headerOffsetState = entry?.headerOffsetState ?: remember { mutableFloatStateOf(0f) },
                                 listState = entry?.listState ?: profileListState,
                                 onBack = { pop() },
+                                showBackButton = backStack.size > 1,
                                 onLoadMore = { openProfile(active, r.author, reset = false, pushRoute = false, tabIdx = activeTab) },
                                 onRefresh = { openProfile(active, r.author, reset = true, pushRoute = false, tabIdx = activeTab) },
 
@@ -1022,6 +1023,7 @@ AnimatedContent(
                             hasMoreActors = searchActorsCursor != null,
                             myDid = active.did,
                             onBack = { pop() },
+                            showBackButton = backStack.size > 1,
                             onSearch = { q, tabIdx, reset -> runSearch(active, q, tabIdx, reset) },
                             onAuthorClick = { openProfile(active, it) },
                             onPostClick = { openThread(active, it) },
