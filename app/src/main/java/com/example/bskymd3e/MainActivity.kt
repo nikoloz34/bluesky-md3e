@@ -5,6 +5,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import java.io.File
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
@@ -1055,7 +1059,7 @@ AnimatedContent(
                             onClearAll = { offlineManager.clearAll() },
                             onAuthorClick = { openProfile(active, it) },
                             onPostClick = { openThread(active, it) },
-                            onImageClick = { push(Route.Image(it)) },
+                            onImageClick = { urls, idx -> push(Route.Image(urls, idx)) },
                             onLikeClick = { likePost(active, it) },
                             onQuoteClick = { openThread(active, it) },
                             onMentionClick = { actor ->
