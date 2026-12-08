@@ -824,7 +824,7 @@ fun BskyApp() {
                             onImageClick = {},
                             onLikeClick = {},
                             onFollowToggle = {},
-                            bottomBar = bottomBar = {}
+                            bottomBar = {}
 
                         )
                         is Route.OfflineHub -> OfflineHubScreen(
