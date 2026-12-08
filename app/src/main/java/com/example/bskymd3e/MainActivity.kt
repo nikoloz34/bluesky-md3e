@@ -774,7 +774,7 @@ var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
                                     onBack = {},
                                     onLoadMore = {},
                                     onPostClick = {},
-                                    onImageClick = {},
+                                    onImageClick = { _, _ -> },
                                     onLikeClick = {}
                                 )
                             }
@@ -789,7 +789,7 @@ var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
                                 onLikeClick = {},
                                 onPostClick = {},
                                 onAuthorClick = {},
-                                onImageClick = {},
+                                onImageClick = { _, _ -> },
                                 onSendReply = {}
                             )
                             is Route.Image -> FullScreenImageViewer(imageUrls = prevRoute.urls, initialIndex = prevRoute.initialIndex, onClose = {})
@@ -824,7 +824,7 @@ var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
                             onSearch = { _, _, _ -> },
                             onAuthorClick = {},
                             onPostClick = {},
-                            onImageClick = {},
+                            onImageClick = { _, _ -> },
                             onLikeClick = {},
                             onFollowToggle = {},
                             bottomBar = {}
@@ -894,7 +894,7 @@ AnimatedContent(
                             onCompose = { composing = true },
                             onAuthorClick = { openProfile(active, it) },
                             onPostClick = { openThread(active, it) },
-                            onImageClick = { push(Route.Image(it)) },
+                            onImageClick = { urls, idx -> push(Route.Image(urls, idx)) },
                             onLikeClick = { likePost(active, it) },
                             onQuoteClick = { openThread(active, it) },
                             onSearchClick = { openSearch() },
@@ -932,7 +932,7 @@ AnimatedContent(
                                 onRefresh = { openProfile(active, r.author, reset = true, pushRoute = false, tabIdx = activeTab) },
 
         onPostClick = { openThread(active, it) },
-        onImageClick = { push(Route.Image(it)) },
+        onImageClick = { urls, idx -> push(Route.Image(urls, idx)) },
         onLikeClick = { likePost(active, it) },
         onQuoteClick = { openThread(active, it) },
         myDid = active.did,
@@ -961,9 +961,9 @@ AnimatedContent(
 
                             onPostClick = { openThread(active, it) },
                             onAuthorClick = { openProfile(active, it) },
-                            onImageClick = { push(Route.Image(it)) },
+                            onImageClick = { urls, idx -> push(Route.Image(urls, idx)) },
                             myDid = active.did,
-                        onFollowToggle = { toggleFollow(active, it) },
+                            onFollowToggle = { toggleFollow(active, it) },
                             onQuoteClick = { openThread(active, it) },
                                                         onMentionClick = { actor ->
                                 val clean = actor.removePrefix("@")
@@ -1034,7 +1034,7 @@ AnimatedContent(
                             onSearch = { q, tabIdx, reset -> runSearch(active, q, tabIdx, reset) },
                             onAuthorClick = { openProfile(active, it) },
                             onPostClick = { openThread(active, it) },
-                            onImageClick = { push(Route.Image(it)) },
+                            onImageClick = { urls, idx -> push(Route.Image(urls, idx)) },
                             onLikeClick = { likePost(active, it) },
                             onQuoteClick = { openThread(active, it) },
                             onFollowToggle = { toggleFollow(active, it) },
