@@ -1,14 +1,7 @@
 package com.example.bskymd3e
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.gestures.calculateCentroidSize
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -665,8 +658,9 @@ fun FullScreenImageViewer(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(page) {
-                        androidx.compose.foundation.gestures.detectTapGestures(
+                    
+                                                .pointerInput(page) {
+                        detectTapGestures(
                             onTap = { chromeVisible = !chromeVisible },
                             onDoubleTap = {
                                 if (scale > 1.05f) {
@@ -680,7 +674,7 @@ fun FullScreenImageViewer(
                     }
                     .pointerInput(page, scale) {
                         if (scale <= 1.02f) {
-                            androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                            detectVerticalDragGestures(
                                 onVerticalDrag = { change, dragAmount ->
                                     if (dragAmount > 0f || dismissOffsetY > 0f) {
                                         change.consume()
@@ -699,12 +693,12 @@ fun FullScreenImageViewer(
                         }
                     }
                     .pointerInput(page) {
-                        androidx.compose.foundation.gestures.awaitEachGesture {
+                        awaitEachGesture {
                             var zoomChange = 1f
                             var panChange = Offset.Zero
                             var pastTouchSlop = false
                             val touchSlop = viewConfiguration.touchSlop
-                            androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false)
+                            awaitFirstDown(requireUnconsumed = false)
                             do {
                                 val event = awaitPointerEvent()
                                 val canceled = event.changes.any { it.isConsumed }
@@ -732,6 +726,7 @@ fun FullScreenImageViewer(
                             } while (event.changes.any { it.pressed })
                         }
                     }
+
             ) {
                 AsyncImage(
                     model = urls[page],
