@@ -1254,23 +1254,9 @@ fun OfflineHubScreen(
     ) { innerPadding ->
         LazyColumn(
             state = listState,
-SegmentedButton onClicks):
- onClick = { onSelectTab(0) },
- onClick = { onSelectTab(1) },
-SegmentedButton onClicks):
-onClick = { onSelectTab(0) },
-onClick = { onSelectTab(1) },
-(SegmentedButton onClicks):
-onClick = { onSelectTab(0) },
-onClick = { onSelectTab(1) },
-SegmentedButton onClicks):
-onClick = { onSelectTab(0) },
-onClick = { onSelectTab(1) },state = listState,
-(SegmentedButton onClicks):
-onClick = { onSelectTab(0) },
-onClick = { onSelectTab(1) },
             modifier = Modifier
                 .fillMaxSize()
+            
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding() + 8.dp,
@@ -1393,12 +1379,12 @@ if (status.syncing) {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     SegmentedButton(
                         selected = feedTab == 0,
-                        onClick = { feedTab = 0 },
+                        onClick = { onSelectTab(0) },
                         shape = SegmentedButtonDefaults.itemShape(0, 2)
                     ) { Text("Following (${bundle.followingPosts.size})") }
                     SegmentedButton(
                         selected = feedTab == 1,
-                        onClick = { feedTab = 1 },
+                        onClick = { onSelectTab(1) },
                         shape = SegmentedButtonDefaults.itemShape(1, 2)
                     ) { Text("Discover (${bundle.discoverPosts.size})") }
                 }
