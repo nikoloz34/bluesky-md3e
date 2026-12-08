@@ -1353,7 +1353,6 @@ if (status.syncing) {
 
                         HorizontalDivider()
 
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Storage Data Cap (${settings.dataCapMb} MB)", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                             Row(
@@ -1379,6 +1378,8 @@ if (status.syncing) {
                                 }
                             }
                         }
+                     }
+                }
 
             item(key = "offline_feed_tabs") {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
