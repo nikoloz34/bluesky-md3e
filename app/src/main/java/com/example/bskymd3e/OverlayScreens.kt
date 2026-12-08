@@ -577,7 +577,228 @@ fun ThreadScreen(
                         }
 
             }
-            
+ @OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FullScreenImageViewer(
+    imageUrls: List<String>,
+    initialIndex: Int = 0,
+    onClose: () -> Unit
+) {
+    val urls = remember(imageUrls) { imageUrls.ifEmpty { listOf("") } }
+    val pagerState = rememberPagerState(
+        initialPage = initialIndex.coerceIn(0, (urls.size - 1).coerceAtLeast(0)),
+        pageCount = { urls.size }
+    )
+    var chromeVisible by remember { mutableStateOf(true) }
+    var currentPageZoomed by remember { mutableStateOf(false) }
+    var dismissOffsetY by remember { mutableFloatStateOf(0f) }
+
+    val view = LocalView.current
+    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val activity = remember(view) { view.context.findActivity() as? ComponentActivity }
+
+    SideEffect {
+        activity?.enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+        activity?.window?.let { win ->
+            val controller = WindowCompat.getInsetsController(win, view)
+            if (chromeVisible) {
+                controller.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            } else {
+                controller.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            }
+        }
+    }
+    DisposableEffect(activity, darkTheme) {
+        onDispose {
+            activity?.window?.let { win ->
+                WindowCompat.getInsetsController(win, view)
+                    .show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            }
+            activity?.enableEdgeToEdge(
+                statusBarStyle = if (darkTheme) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                }
+            )
+        }
+    }
+
+    val bgAlpha = (1f - (kotlin.math.abs(dismissOffsetY) / 700f)).coerceIn(0.35f, 1f)
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = bgAlpha))
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            userScrollEnabled = !currentPageZoomed && dismissOffsetY == 0f,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = dismissOffsetY
+                    val s = (1f - (kotlin.math.abs(dismissOffsetY) / 1800f)).coerceIn(0.82f, 1f)
+                    scaleX = s
+                    scaleY = s
+                }
+        ) { page ->
+            var scale by remember(page) { mutableFloatStateOf(1f) }
+            var offset by remember(page) { mutableStateOf(Offset.Zero) }
+
+            LaunchedEffect(pagerState.currentPage, scale) {
+                if (pagerState.currentPage == page) {
+                    currentPageZoomed = scale > 1.02f
+                }
+            }
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(page) {
+                        androidx.compose.foundation.gestures.detectTapGestures(
+                            onTap = { chromeVisible = !chromeVisible },
+                            onDoubleTap = {
+                                if (scale > 1.05f) {
+                                    scale = 1f
+                                    offset = Offset.Zero
+                                } else {
+                                    scale = 2.5f
+                                }
+                            }
+                        )
+                    }
+                    .pointerInput(page, scale) {
+                        if (scale <= 1.02f) {
+                            androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                                onVerticalDrag = { change, dragAmount ->
+                                    if (dragAmount > 0f || dismissOffsetY > 0f) {
+                                        change.consume()
+                                        dismissOffsetY = (dismissOffsetY + dragAmount).coerceAtLeast(0f)
+                                    }
+                                },
+                                onDragEnd = {
+                                    if (dismissOffsetY > 220f) {
+                                        onClose()
+                                    } else {
+                                        dismissOffsetY = 0f
+                                    }
+                                },
+                                onDragCancel = { dismissOffsetY = 0f }
+                            )
+                        }
+                    }
+                    .pointerInput(page) {
+                        androidx.compose.foundation.gestures.awaitEachGesture {
+                            var zoomChange = 1f
+                            var panChange = Offset.Zero
+                            var pastTouchSlop = false
+                            val touchSlop = viewConfiguration.touchSlop
+                            androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                val canceled = event.changes.any { it.isConsumed }
+                                if (!canceled) {
+                                    val zoom = event.calculateZoom()
+                                    val pan = event.calculatePan()
+                                    if (!pastTouchSlop) {
+                                        zoomChange *= zoom
+                                        panChange += pan
+                                        val centroidSize = event.calculateCentroidSize(useCurrent = false)
+                                        val zoomMotion = kotlin.math.abs(1 - zoomChange) * centroidSize
+                                        val panMotion = panChange.getDistance()
+                                        if (zoomMotion > touchSlop || (scale > 1.02f && panMotion > touchSlop)) {
+                                            pastTouchSlop = true
+                                        }
+                                    }
+                                    if (pastTouchSlop) {
+                                        if (zoom != 1f || scale > 1.02f) {
+                                            scale = (scale * zoom).coerceIn(1f, 5f)
+                                            offset = if (scale > 1.02f) offset + pan else Offset.Zero
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                    }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
+            ) {
+                AsyncImage(
+                    model = urls[page],
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(
+                            scaleX = scale,
+                            scaleY = scale,
+                            translationX = offset.x,
+                            translationY = offset.y
+                        )
+                )
+            }
+        }
+
+        if (chromeVisible) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                if (urls.size > 1) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.6f)
+                    ) {
+                        Text(
+                            text = "${pagerState.currentPage + 1} / ${urls.size}",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.width(1.dp))
+                }
+
+                FilledTonalIconButton(
+                    onClick = onClose,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = Color.Black.copy(alpha = 0.6f),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(Icons.Rounded.Close, "Close")
+                }
+            }
+
+            if (urls.size > 1) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 20.dp)
+                        .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    repeat(urls.size) { idx ->
+                        val activeDot = pagerState.currentPage == idx
+                        Box(
+                            Modifier
+                                .size(if (activeDot) 8.dp else 6.dp)
+                                .clip(CircleShape)
+                                .background(if (activeDot) Color.White else Color.White.copy(alpha = 0.45f))
+                        )
+           
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FollowsScreen(
