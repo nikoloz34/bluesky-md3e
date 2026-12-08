@@ -83,7 +83,7 @@ fun FeedScreen(
     onCompose: () -> Unit,
     onAuthorClick: (AuthorProfile) -> Unit,
     onPostClick: (PostView) -> Unit,
-    onImageClick: (String) -> Unit,
+    onImageClick: (List<String>, Int) -> Unit,
     onLikeClick: (PostView) -> Unit,
     onQuoteClick: (PostView) -> Unit = {},
     onMentionClick: (String) -> Unit = {},
@@ -390,6 +390,83 @@ fun formatPostTimestamp(iso: String, full: Boolean = false): String {
     }
 }
 
+@Composable
+fun MultiImageGrid(
+    images: List<EmbedImage>,
+    onImageClick: (List<String>, Int) -> Unit,
+) {
+    if (images.isEmpty()) return
+    val fullUrls = remember(images) { images.map { it.fullsize.ifBlank { it.thumb } } }
+
+    @Composable
+    fun Tile(index: Int, modifier: Modifier) {
+        val img = images[index]
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .clickable { onImageClick(fullUrls, index) }
+        ) {
+            AsyncImage(
+                model = img.thumb,
+                contentDescription = img.alt,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+
+    when (images.size) {
+        1 -> {
+            val img = images[0]
+            val ratio = remember(img.aspectRatio) {
+                val ar = img.aspectRatio
+                if (ar != null && ar.width > 0 && ar.height > 0) (ar.width.toFloat() / ar.height.toFloat()).coerceIn(0.75f, 2.2f)
+                else 1.5f
+            }
+            Tile(0, Modifier.fillMaxWidth().aspectRatio(ratio))
+        }
+        2 -> {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().height(210.dp)
+            ) {
+                Tile(0, Modifier.weight(1f).fillMaxHeight())
+                Tile(1, Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+        3 -> {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().height(230.dp)
+            ) {
+                Tile(0, Modifier.weight(1f).fillMaxHeight())
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                ) {
+                    Tile(1, Modifier.weight(1f).fillMaxWidth())
+                    Tile(2, Modifier.weight(1f).fillMaxWidth())
+                }
+            }
+        }
+        else -> {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().height(250.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    Tile(0, Modifier.weight(1f).fillMaxHeight())
+                    Tile(1, Modifier.weight(1f).fillMaxHeight())
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    Tile(2, Modifier.weight(1f).fillMaxHeight())
+                    Tile(3, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+    }
+}
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
@@ -505,28 +582,12 @@ val context = LocalContext.current
 
 
             val activeEmbed = post.embed?.media ?: post.embed
-            activeEmbed?.images?.firstOrNull()?.let { img ->
+            val postImages = activeEmbed?.images.orEmpty()
+            if (postImages.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                val ratio = remember(img.aspectRatio) {
-                    val ar = img.aspectRatio
-                    if (ar != null && ar.width > 0 && ar.height > 0) (ar.width.toFloat() / ar.height.toFloat()).coerceIn(0.75f, 2.2f)
-                    else 1.5f
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(ratio)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .clickable { onImageClick(img.fullsize.ifBlank { img.thumb }) }
-                ) {
-                    AsyncImage(
-                        model = img.thumb,
-                        contentDescription = img.alt,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+                MultiImageGrid(images = postImages, onImageClick = onImageClick)
+            }
+
             }
 
             activeEmbed?.playlist?.let { hlsUrl ->
@@ -654,23 +715,11 @@ val context = LocalContext.current
                         )
                     }
 
-                    val qImg = quoted.embeds.firstOrNull()?.let { it.media ?: it }?.images?.firstOrNull()?.thumb
-                    if (qImg != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(150.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                        ) {
-                            AsyncImage(
-                                model = qImg,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+                    val qImages = quoted.embeds.firstOrNull()?.let { it.media ?: it }?.images.orEmpty()
+                    if (qImages.isNotEmpty()) {
+                        MultiImageGrid(images = qImages, onImageClick = onImageClick)
                     }
+
 
                 }
             }
