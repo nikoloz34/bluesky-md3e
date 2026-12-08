@@ -1354,21 +1354,32 @@ if (status.syncing) {
                         HorizontalDivider()
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Storage Data Cap (${settings.dataCapMb} MB)", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 capOptions.forEach { cap ->
                                     FilterChip(
                                         selected = settings.dataCapMb == cap,
                                         onClick = { onUpdateSettings(settings.copy(dataCapMb = cap)) },
-                                        label = { Text(if (cap >= 1024) "1G" else "${cap}M", maxLines = 1, softWrap = false) },
+                                        label = {
+                                            Text(
+                                                text = if (cap >= 1024) "1G" else "${cap}M",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        },
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
                         }
+
                     }
                 }
             }
