@@ -48,7 +48,7 @@ sealed interface Route {
     data object OfflineHub : Route
     data class Profile(val author: AuthorProfile) : Route
     data class Thread(val post: PostView) : Route
-    data class Image(val url: String) : Route
+    data class Image(val urls: List<String>, val initialIndex: Int = 0) : Route
     data class Follows(val actor: AuthorProfile, val initialTab: Int) : Route
     data class Search(val initialQuery: String = "") : Route
 
@@ -163,11 +163,13 @@ fun BskyApp() {
     var goingBack by remember { mutableStateOf(false) }
     var backProgress by remember { mutableFloatStateOf(0f) }
  val feedListState = rememberLazyListState()
+ val offlineListState = rememberLazyListState()
+var offlineFeedTab by remember { mutableIntStateOf(0) }
  var profileListState by remember { mutableStateOf(LazyListState()) }
  var threadListState by remember { mutableStateOf(LazyListState()) }
-    var profileData by remember { mutableStateOf<AuthorProfile?>(null) }
-    var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
-    var profileCursor by remember { mutableStateOf<String?>(null) }
+ var profileData by remember { mutableStateOf<AuthorProfile?>(null) }
+var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
+ var profileCursor by remember { mutableStateOf<String?>(null) }
         
             data class ProfileTabData(
         val posts: List<FeedViewPost> = emptyList(),
@@ -749,7 +751,7 @@ fun BskyApp() {
                                 onCompose = {},
                                 onAuthorClick = {},
                                 onPostClick = {},
-                                onImageClick = {},
+                                onImageClick = { _, _ -> },
                                 onLikeClick = {},
                                 bottomBar = {}
 
@@ -790,7 +792,8 @@ fun BskyApp() {
                                 onImageClick = {},
                                 onSendReply = {}
                             )
-                            is Route.Image -> FullScreenImageViewer(imageUrl = prevRoute.url, onClose = {})
+                            is Route.Image -> FullScreenImageViewer(imageUrls = prevRoute.urls, initialIndex = prevRoute.initialIndex, onClose = {})
+
                                                     is Route.Follows -> FollowsScreen(
                             actor = prevRoute.actor,
                             initialTab = prevRoute.initialTab,
@@ -837,9 +840,12 @@ fun BskyApp() {
                             onClearAll = {},
                             onAuthorClick = {},
                             onPostClick = {},
-                            onImageClick = {},
+                            onImageClick = { urls, idx -> push(Route.Image(urls, idx)) },
                             onLikeClick = {},
-                            bottomBar = {}
+                            bottomBar = {},
+                            listState = offlineListState, 
+                            selectedTab = offlineFeedTab,
+                            onSelectTab = { offlineFeedTab = it }
 
                         )
 
@@ -990,7 +996,8 @@ AnimatedContent(
                             }
                         )
                         is Route.Image -> FullScreenImageViewer(
-                            imageUrl = r.url,
+                            imageUrls = r.urls,
+                            initialIndex = r.initialIndex,
                             onClose = { pop() }
                         )
                         is Route.Follows -> FollowsScreen(
@@ -1057,7 +1064,11 @@ AnimatedContent(
                             },
                             onHashtagClick = { tag -> openSearch(tag) },
                             resolveMediaUrl = { offlineManager.resolveMediaUrl(it) },
-                            bottomBar = {}
+                            bottomBar = {},
+                            listState = offlineListState,
+                            selectedTab = offlineFeedTab,
+                            onSelectTab = { offlineFeedTab = it },
+
                         )
 
 
