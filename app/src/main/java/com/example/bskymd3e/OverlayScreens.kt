@@ -575,7 +575,10 @@ fun ThreadScreen(
                                 showFullDate = true
                             )
                         }
-
+            }                
+             StatusBarScrim(scrollBehavior, Modifier.align(Alignment.TopCenter))
+            }
+            }
             }
  @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -798,7 +801,13 @@ fun FullScreenImageViewer(
                                 .clip(CircleShape)
                                 .background(if (activeDot) Color.White else Color.White.copy(alpha = 0.45f))
                         )
-           
+                               }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FollowsScreen(
