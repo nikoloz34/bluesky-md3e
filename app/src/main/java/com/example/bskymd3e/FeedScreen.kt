@@ -470,7 +470,7 @@ fun MultiImageGrid(
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (String) -> Unit, onLikeClick: () -> Unit, onQuoteClick: (PostView) -> Unit = {}, showFollowButton: Boolean = false, onFollowClick: () -> Unit = {},
+fun PostCard(post: PostView, parentPost: PostView? = null, onAuthorClick: () -> Unit, onPostClick: () -> Unit, onImageClick: (List<String>, Int) -> Unit, onLikeClick: () -> Unit, onQuoteClick: (PostView) -> Unit = {}, showFollowButton: Boolean = false, onFollowClick: () -> Unit = {},
     repostedBy: AuthorProfile? = null,
     onRepostAuthorClick: () -> Unit = {},
     onMentionClick: (String) -> Unit = {},
@@ -588,7 +588,6 @@ val context = LocalContext.current
                 MultiImageGrid(images = postImages, onImageClick = onImageClick)
             }
 
-            }
 
             activeEmbed?.playlist?.let { hlsUrl ->
                 Spacer(Modifier.height(10.dp))
