@@ -1225,7 +1225,6 @@ fun OfflineHubScreen(
     selectedTab: Int = 0,
     onSelectTab: (Int) -> Unit = {}
 ) {
-) {
     val feedTab = selectedTab
     val activePosts = if (feedTab == 0) bundle.followingPosts else bundle.discoverPosts
     val usedMb = remember(status.usedBytes) { String.format(Locale.US, "%.1f", status.usedBytes / (1024.0 * 1024.0)) }
