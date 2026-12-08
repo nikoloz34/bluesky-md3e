@@ -751,7 +751,7 @@ fun BskyApp() {
                                 onPostClick = {},
                                 onImageClick = {},
                                 onLikeClick = {},
-                                bottomBar = bottomBar = {}
+                                bottomBar = {}
 
                             )
                                                         is Route.Profile -> {
@@ -839,7 +839,7 @@ fun BskyApp() {
                             onPostClick = {},
                             onImageClick = {},
                             onLikeClick = {},
-                            bottomBar = bottomBar = {}
+                            bottomBar = {}
 
                         )
 
@@ -901,7 +901,7 @@ AnimatedContent(
                             isOfflineMode = isOfflineMode,
                             offlineSyncedAt = offlineStatus.syncedAtIso,
                             resolveMediaUrl = { offlineManager.resolveMediaUrl(it) },
-                            bottomBar = mainBottomBar
+                            bottomBar = {}
                         
 
                         )
@@ -1034,7 +1034,7 @@ AnimatedContent(
                                 openProfile(active, AuthorProfile(did = if (clean.startsWith("did:")) clean else "", handle = clean))
                             },
                             onHashtagClick = { tag -> openSearch(tag) },
-                            bottomBar = mainBottomBar
+                            bottomBar = {}
                         )
                         is Route.OfflineHub -> OfflineHubScreen(
                             bundle = offlineBundle,
@@ -1055,7 +1055,7 @@ AnimatedContent(
                             },
                             onHashtagClick = { tag -> openSearch(tag) },
                             resolveMediaUrl = { offlineManager.resolveMediaUrl(it) },
-                            bottomBar = mainBottomBar
+                            bottomBar = {}
                         )
 
 
