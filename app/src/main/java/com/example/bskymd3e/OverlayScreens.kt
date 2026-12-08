@@ -1220,9 +1220,13 @@ fun OfflineHubScreen(
     onMentionClick: (String) -> Unit = {},
     onHashtagClick: (String) -> Unit = {},
     resolveMediaUrl: (String) -> String = { it },
-    bottomBar: @Composable () -> Unit = {}
+    bottomBar: @Composable () -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
+    selectedTab: Int = 0,
+    onSelectTab: (Int) -> Unit = {}
 ) {
-    var feedTab by remember { mutableIntStateOf(0) }
+) {
+    val feedTab = selectedTab
     val activePosts = if (feedTab == 0) bundle.followingPosts else bundle.discoverPosts
     val usedMb = remember(status.usedBytes) { String.format(Locale.US, "%.1f", status.usedBytes / (1024.0 * 1024.0)) }
     val capOptions = remember { listOf(50, 100, 200, 500, 1024) }
@@ -1249,6 +1253,22 @@ fun OfflineHubScreen(
         }
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
+SegmentedButton onClicks):
+ onClick = { onSelectTab(0) },
+ onClick = { onSelectTab(1) },
+SegmentedButton onClicks):
+onClick = { onSelectTab(0) },
+onClick = { onSelectTab(1) },
+(SegmentedButton onClicks):
+onClick = { onSelectTab(0) },
+onClick = { onSelectTab(1) },
+SegmentedButton onClicks):
+onClick = { onSelectTab(0) },
+onClick = { onSelectTab(1) },state = listState,
+(SegmentedButton onClicks):
+onClick = { onSelectTab(0) },
+onClick = { onSelectTab(1) },
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
