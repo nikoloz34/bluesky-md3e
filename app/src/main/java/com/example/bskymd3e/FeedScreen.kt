@@ -108,25 +108,78 @@ fun FeedScreen(
 
             TopAppBar(
             modifier = Modifier
-            .background(MaterialTheme.colorScheme.background.copy(alpha = (1f - scrollBehavior.state.collapsedFraction) * 0.94f))
-            .graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction },
+                      topBar = {
+              val collapse = scrollBehavior.state.collapsedFraction
+              Box(
+                  modifier = Modifier
+                      .fillMaxWidth()
+                      .graphicsLayer {
+                          alpha = 1f - collapse
+                          translationY = -collapse * 48f
+                      }
+                      .background(
+                          Brush.verticalGradient(
+                              0.0f to MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                              0.65f to MaterialTheme.colorScheme.background.copy(alpha = 0.68f),
+                              1.0f to Color.Transparent
+                          )
+                      )
+                      .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                      .padding(horizontal = 12.dp, vertical = 8.dp)
+              ) {
+                  Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      modifier = Modifier.fillMaxWidth()
+                  ) {
+                      Surface(
+                          shape = CircleShape,
+                          color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                          border = androidx.compose.foundation.BorderStroke(
+                              1.dp,
+                              MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                          ),
+                          shadowElevation = 2.dp
+                      ) {
+                          SingleChoiceSegmentedButtonRow(
+                              modifier = Modifier.padding(horizontal = 4.dp)
+                          ) {
+                              SegmentedButton(
+                                  selected = tab == 0,
+                                  onClick = { onTabChange(0) },
+                                  shape = SegmentedButtonDefaults.itemShape(0, 2),
+                                  colors = SegmentedButtonDefaults.colors(
+                                      inactiveContainerColor = Color.Transparent
+                                  )
+                              ) { Text("Following") }
+                              SegmentedButton(
+                                  selected = tab == 1,
+                                  onClick = { onTabChange(1) },
+                                  shape = SegmentedButtonDefaults.itemShape(1, 2),
+                                  colors = SegmentedButtonDefaults.colors(
+                                      inactiveContainerColor = Color.Transparent
+                                  )
+                              ) { Text("Discover") }
+                          }
+                      }
 
+                      Surface(
+                          shape = CircleShape,
+                          color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                          border = androidx.compose.foundation.BorderStroke(
+                              1.dp,
+                              MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                          ),
+                          shadowElevation = 2.dp
+                      ) {
+                          IconButton(onClick = onLogout) {
+                              Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "Logout")
+                          }
+                      }
+                  }
+              }
+          }
 
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                title = {
-                    SingleChoiceSegmentedButtonRow {
-                        SegmentedButton(selected = tab == 0, onClick = { onTabChange(0) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Following") }
-                        SegmentedButton(selected = tab == 1, onClick = { onTabChange(1) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Discover") }
-                    }
-                },
-                actions = {
-                 IconButton(onClick = onLogout) { Icon(Icons.AutoMirrored.Rounded.Logout, "Logout") }
-
-                }
-            )
-        }
     ) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
             PullToRefreshBox(
