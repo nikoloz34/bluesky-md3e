@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -94,10 +95,7 @@ fun FeedScreen(
  bottomBar: @Composable () -> Unit = {}
 ) {
     
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val coroutineScope = rememberCoroutineScope()
-    val pullState = rememberPullToRefreshState()
-        var headerHeightPx by remember { mutableFloatStateOf(0f) }
+    var headerHeightPx by remember { mutableFloatStateOf(0f) }
     var headerOffsetPx by remember { mutableFloatStateOf(0f) }
     val collapse = if (headerHeightPx > 0f) (-headerOffsetPx / headerHeightPx).coerceIn(0f, 1f) else 0f
     val headerScrollConnection = remember {
@@ -127,7 +125,7 @@ fun FeedScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .androidx.compose.ui.layout.onGloballyPositioned { headerHeightPx = it.size.height.toFloat() }
+                    .onGloballyPositioned { headerHeightPx = it.size.height.toFloat() }
                     .graphicsLayer {
                         alpha = 1f - collapse
                         translationY = headerOffsetPx
