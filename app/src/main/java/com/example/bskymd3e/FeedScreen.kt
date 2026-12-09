@@ -105,10 +105,9 @@ fun FeedScreen(
                 source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
             ): androidx.compose.ui.geometry.Offset {
                 if (headerHeightPx <= 0f) return androidx.compose.ui.geometry.Offset.Zero
-                val next = (headerOffsetPx + available.y).coerceIn(-headerHeightPx, 0f)
-                val consumed = next - headerOffsetPx
-                headerOffsetPx = next
-                return androidx.compose.ui.geometry.Offset(0f, consumed)
+                                headerOffsetPx = (headerOffsetPx + available.y).coerceIn(-headerHeightPx, 0f)
+                return androidx.compose.ui.geometry.Offset.Zero
+
             }
         }
     }
