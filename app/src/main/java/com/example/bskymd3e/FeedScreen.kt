@@ -97,23 +97,42 @@ fun FeedScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val coroutineScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
+        var headerHeightPx by remember { mutableFloatStateOf(0f) }
+    var headerOffsetPx by remember { mutableFloatStateOf(0f) }
+    val collapse = if (headerHeightPx > 0f) (-headerOffsetPx / headerHeightPx).coerceIn(0f, 1f) else 0f
+    val headerScrollConnection = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+            ): androidx.compose.ui.geometry.Offset {
+                if (headerHeightPx <= 0f) return androidx.compose.ui.geometry.Offset.Zero
+                val next = (headerOffsetPx + available.y).coerceIn(-headerHeightPx, 0f)
+                val consumed = next - headerOffsetPx
+                headerOffsetPx = next
+                return androidx.compose.ui.geometry.Offset(0f, consumed)
+            }
+        }
+    }
+    val coroutineScope = rememberCoroutineScope()
+    val pullState = rememberPullToRefreshState()
     val showScrollToTop by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 200 }
     }
 
-              Scaffold(
-          bottomBar = bottomBar,
-          modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-          topBar = {
+    Scaffold(
+        bottomBar = bottomBar,
+        modifier = Modifier.nestedScroll(headerScrollConnection),
+        topBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .androidx.compose.ui.layout.onGloballyPositioned { headerHeightPx = it.size.height.toFloat() }
+                    .graphicsLayer {
+                        alpha = 1f - collapse
+                        translationY = headerOffsetPx
+                    }
 
-              val collapse = scrollBehavior.state.collapsedFraction
-              Box(
-                  modifier = Modifier
-                      .fillMaxWidth()
-                      .graphicsLayer {
-                          alpha = 1f - collapse
-                          translationY = -collapse * 48f
-                      }
                       .background(
                           Brush.verticalGradient(
                               0.0f to MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
@@ -269,7 +288,7 @@ fun FeedScreen(
                 LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(48.dp))
             }
 
-            StatusBarScrim(scrollBehavior, Modifier.align(Alignment.TopCenter))
+            StatusBarScrim(collapse, Modifier.align(Alignment.TopCenter))
 
             if (showScrollToTop) {
                 SmallFloatingActionButton(
@@ -297,6 +316,20 @@ fun FeedScreen(
                 Icon(Icons.Rounded.Edit, contentDescription = "Post")
             }
         }
+    }
+}
+@Composable
+fun StatusBarScrim(collapseFraction: Float, modifier: Modifier = Modifier) {
+    val alpha = collapseFraction * 0.92f
+    if (alpha > 0.01f) {
+        val bg = MaterialTheme.colorScheme.background
+        val topH = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp
+        Box(
+            modifier
+                .fillMaxWidth()
+                .height(topH)
+                .background(Brush.verticalGradient(listOf(bg.copy(alpha = alpha), bg.copy(alpha = alpha * 0.5f), Color.Transparent)))
+        )
     }
 }
 
