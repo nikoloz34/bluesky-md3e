@@ -287,17 +287,20 @@ var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
 
 
 
-            fun openProfile(
+                var loadingProfileTab by remember { mutableStateOf<String?>(null) }
+
+    fun openProfile(
         s: SessionResponse,
         author: AuthorProfile,
         reset: Boolean = true,
         pushRoute: Boolean = true,
         tabIdx: Int? = null
     ) = scope.launch {
-        if (loading && !reset) return@launch
         val key = author.did.ifBlank { author.handle }
         val existing = profileCache[key]
         val activeTab = tabIdx ?: existing?.selectedTab ?: 0
+        val reqKey = "$key:$activeTab"
+
         if (pushRoute) {
             if (existing != null && !reset) {
                 profileListState = existing.listState
@@ -311,12 +314,15 @@ var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
             val initEntry = (existing ?: ProfileCacheEntry(author, activeTab, emptyMap(), freshState)).copy(selectedTab = activeTab)
             profileCache = profileCache + (key to initEntry)
             push(Route.Profile(existing?.profile ?: author))
-            kotlinx.coroutines.delay(260)
-        } else if (existing != null && tabIdx != null && tabIdx != existing.selectedTab) {
+            kotlinx.coroutines.delay(220)
+        } else if (existing != null && tabIdx != null) {
             profileCache = profileCache + (key to existing.copy(selectedTab = tabIdx))
             val cachedTab = existing.tabs[tabIdx]
             if (cachedTab != null && cachedTab.posts.isNotEmpty() && !reset) return@launch
         }
+
+        if (loadingProfileTab == reqKey) return@launch
+        loadingProfileTab = reqKey
         loading = true
         try {
             val filter = when (activeTab) {
@@ -351,15 +357,19 @@ var profilePosts by remember { mutableStateOf<List<FeedViewPost>>(emptyList()) }
             val activePageStates = latestEntry?.pageListStates ?: List(4) { LazyListState() }
             val activeHeaderState = latestEntry?.headerOffsetState ?: mutableFloatStateOf(0f)
             val updatedTabs = (latestEntry?.tabs ?: emptyMap()) + (activeTab to ProfileTabData(mergedPosts, feedRes.cursor))
+            val currentSelectedTab = latestEntry?.selectedTab ?: activeTab
             profileData = loadedProf
-            val nextCache = profileCache + (key to ProfileCacheEntry(loadedProf, activeTab, updatedTabs, activeState, activePageStates, activeHeaderState))
-
+            val nextCache = profileCache + (key to ProfileCacheEntry(loadedProf, currentSelectedTab, updatedTabs, activeState, activePageStates, activeHeaderState))
             profileCache = if (nextCache.size > 15) nextCache.toList().takeLast(15).toMap() else nextCache
         } catch (_: Exception) {
         } finally {
-            loading = false
+            if (loadingProfileTab == reqKey) {
+                loadingProfileTab = null
+                loading = false
+            }
         }
     }
+
 
 
 
@@ -924,7 +934,7 @@ AnimatedContent(
                                 posts = tabData?.posts ?: emptyList(),
                                 tabsPosts = entry?.tabs?.mapValues { it.value.posts } ?: emptyMap(),
                                 selectedTab = activeTab,
-                                onSelectTab = { newTab -> openProfile(active, r.author, reset = true, pushRoute = false, tabIdx = newTab) },
+                                onSelectTab = { newTab -> openProfile(active, r.author, reset =false, pushRoute = false, tabIdx = newTab) },
                                 loading = loading,
                                 hasMore = tabData?.cursor != null,
                                 pageListStates = entry?.pageListStates ?: remember { List(4) { LazyListState() } },
