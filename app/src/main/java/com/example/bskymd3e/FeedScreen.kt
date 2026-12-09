@@ -106,9 +106,6 @@ fun FeedScreen(
           modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
           topBar = {
 
-            TopAppBar(
-            modifier = Modifier
-                      topBar = {
               val collapse = scrollBehavior.state.collapsedFraction
               Box(
                   modifier = Modifier
