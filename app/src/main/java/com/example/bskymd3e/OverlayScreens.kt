@@ -744,43 +744,21 @@ fun FullScreenImageViewer(
             }
         }
 
-        if (chromeVisible) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                if (chromeVisible) {
+            FilledTonalIconButton(
+                onClick = onClose,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = Color.Black.copy(alpha = 0.6f),
+                    contentColor = Color.White
+                ),
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
+                    .align(Alignment.TopEnd)
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                if (urls.size > 1) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.6f)
-                    ) {
-                        Text(
-                            text = "${pagerState.currentPage + 1} / ${urls.size}",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                        )
-                    }
-                } else {
-                    Spacer(Modifier.width(1.dp))
-                }
-
-                FilledTonalIconButton(
-                    onClick = onClose,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = Color.Black.copy(alpha = 0.6f),
-                        contentColor = Color.White
-                    )
-                ) {
-                    Icon(Icons.Rounded.Close, "Close")
-                }
+                Icon(Icons.Rounded.Close, "Close")
             }
+
 
             if (urls.size > 1) {
                 Row(
